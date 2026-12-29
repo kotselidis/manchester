@@ -1,0 +1,10 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "manchester": {
+      "script-ref": "Manchester.java",
+      "description": "A film and a drive through 370 years of the city of Manchester, drawn live on the GPU. Quarkus, TornadoVM"
+    }
+  },
+  "templates": {}
+}

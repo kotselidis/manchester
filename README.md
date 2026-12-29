@@ -11,13 +11,21 @@ A film and a drive through 370 years of the city of Manchester. The city rises f
 
 ## Run it
 
-You need a Mac with Apple silicon and JDK 25.
+You need a Mac with Apple silicon. With [JBang](https://www.jbang.dev), without cloning anything:
+
+```bash
+jbang manchester@kotselidis/manchester
+```
+
+The first start downloads about 240 MB, in many files; later ones do not. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central. While this repository is private, you need access to it, and either the GitHub command line, signed in with `gh auth login`, or a token in `GITHUB_TOKEN`.
+
+Or from a clone, with JDK 25:
 
 ```bash
 ./run.sh
 ```
 
-Then open http://localhost:8220.
+When it is ready, the terminal says so: open http://localhost:8220.
 
 - **Watch the film:** about thirteen minutes, with 30 chapters. Jump to any of them on the bar. The space bar pauses.
 - **Drive:** W A S D or the arrow keys, Shift is faster, drag to look around. You cannot drive through houses. Click the small map to go somewhere else.
@@ -73,4 +81,4 @@ To make the files again, install `rasterio pyproj numpy scipy pillow shapely` in
 for t in prepare streets century rides around houses shapes photos about; do python tools/$t.py some/folder; done
 ```
 
-The pictures of walls come from `tools/Facade.java`, with the words in `tools/walls.txt`, and `tools/walls.py` cuts them. `tools/deep.py` tells how to get the depth of a wall from its picture. `tools/replicas.csv` tells which photo belongs to which building. `tools/about.json` and `tools/passing.csv` hold the texts of the pane. `python tools/music.py` makes the music; it needs numpy, scipy and ffmpeg. The first lines of `tools/speak.py` tell how to record the narrator again after a change of a text.
+`python tools/launcher.py` writes the list of files for JBang again after a file in `src/main` came or went. The pictures of walls come from `tools/Facade.java`, with the words in `tools/walls.txt`, and `tools/walls.py` cuts them. `tools/deep.py` tells how to get the depth of a wall from its picture. `tools/replicas.csv` tells which photo belongs to which building. `tools/about.json` and `tools/passing.csv` hold the texts of the pane. `python tools/music.py` makes the music; it needs numpy, scipy and ffmpeg. The first lines of `tools/speak.py` tell how to record the narrator again after a change of a text.
