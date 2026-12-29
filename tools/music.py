@@ -180,7 +180,7 @@ def main():
         extra = round(EXTRA * RATE)
         whole = np.concatenate([out[:, -extra:], out, out[:, :extra]], 1).T
         print(name, 'highest', round(np.abs(whole).max(), 2), 'seam', round(np.abs(out[:, 0] - out[:, -1]).max(), 4))
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', '-map_metadata', '-1', f'{OUT}/{name}.mp3'],
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', '-map_metadata', '-1', '-f', 'mp3', f'{OUT}/{name}.sound'],
                        input=np.clip(whole, -0.98, 0.98).astype('<f4').tobytes(), check=True)
     print('seconds', N / RATE)
 

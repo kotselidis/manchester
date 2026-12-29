@@ -267,7 +267,7 @@ let speaks = null, before = 0
 const loud = () => $('voice').ariaPressed === 'true'
 function say(id, from) {
   speaks = id
-  narrator.src = `voice/${id}.mp3`
+  narrator.src = `voice/${id}.sound`
   narrator.currentTime = from
   narrator.play().catch(() => {}) // not before a click
 }
@@ -317,7 +317,7 @@ async function tune() { // after the first click: before that, browsers let noth
   sounds.connect(air.destination)
   try {
     const all = await Promise.all(Object.keys(MIX).map(async name => {
-      const file = await fetch(`music/${name}.mp3`)
+      const file = await fetch(`music/${name}.sound`)
       if (!file.ok) throw new Error(`No music: ${file.status}`)
       return [name, await air.decodeAudioData(await file.arrayBuffer())]
     }))

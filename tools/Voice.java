@@ -56,7 +56,7 @@ class Voice {
                 sound.write(bytes.array());
             }
             sound.write(new byte[4 * (int) (rate * END)]);
-            var ffmpeg = new ProcessBuilder("ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "" + rate, "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "48k", folder.resolve(w[0] + ".mp3").toString())
+            var ffmpeg = new ProcessBuilder("ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "" + rate, "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "48k", "-f", "mp3", folder.resolve(w[0] + ".sound").toString())
                     .redirectOutput(ProcessBuilder.Redirect.INHERIT).redirectError(ProcessBuilder.Redirect.INHERIT).start();
             try (var in = ffmpeg.getOutputStream()) {
                 sound.writeTo(in);

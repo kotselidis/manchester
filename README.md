@@ -17,7 +17,13 @@ You need a Mac with Apple silicon. With [JBang](https://www.jbang.dev), without 
 jbang manchester@kotselidis/manchester
 ```
 
-The first start downloads about 240 MB, in many files; later ones do not. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central. While this repository is private, you need access to it, and either the GitHub command line, signed in with `gh auth login`, or a token in `GITHUB_TOKEN`.
+This repository is private, so JBang also needs your GitHub login. If you have access and are signed in with `gh auth login`:
+
+```bash
+GITHUB_TOKEN=$(gh auth token) jbang manchester@kotselidis/manchester
+```
+
+The first start downloads about 240 MB in more than 600 files, which can take five minutes; later ones do not. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central.
 
 Or from a clone, with JDK 25:
 
