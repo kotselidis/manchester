@@ -164,7 +164,8 @@ record Land(FloatArray ground, IntArray things, Shapes shapes, IntArray photo, I
     /** Pictures of walls, each in five sizes, with the light in its windows at night behind the colors. Before them stands how wide the picture is, how high the ground floor, a storey and the crown are, in millimeters, how many storeys there are, and how many windows beside each other. */
     private static IntArray painted() {
         var rows = lines("walls/walls.csv");
-        var all = new IntArray(City.WALLS * City.FACTS + rows.size() * City.wallSize());
+        int deep = City.WALLS * City.FACTS + rows.size() * City.wallSize();
+        var all = new IntArray(deep + rows.size() * City.DEEP);
         for (int k = 0; k < rows.size(); k++) {
             String[] row = rows.get(k).split(",");
             for (int i = 0; i < 4; i++) {
@@ -186,8 +187,74 @@ record Land(FloatArray ground, IntArray things, Shapes shapes, IntArray photo, I
                 w /= 2;
                 h /= 2;
             }
+            middle(all, k);
+            all.set(k * City.FACTS + City.DEEP_FROM, deep + k * City.DEEP);
+            if (Land.class.getResource("/data/walls/" + row[0] + "_deep.png") != null) {
+                all.set(k * City.FACTS + City.HAS_DEEP, row[0].startsWith("glass") || row[0].startsWith("metal") ? 25 : 100); // new fronts are flatter
+                deep(all, deep + k * City.DEEP, band("walls/" + row[0] + "_deep.png", 0), Double.parseDouble(row[1]));
+            }
         }
         return all;
+    }
+
+    /** The color of a wall without its details, as light. */
+    private static void middle(IntArray all, int k) {
+        int last = City.LEVELS - 1, many = (City.WALL_W >> last) * (City.WALL_H >> last), from = City.WALLS * City.FACTS + (k + 1) * City.wallSize() - many;
+        var sum = new double[3];
+        for (int i = 0; i < many; i++) {
+            for (int c = 0; c < 3; c++) {
+                double v = (all.get(from + i) >> 16 - 8 * c & 255) / 255.0;
+                sum[c] += v * v / many;
+            }
+        }
+        for (int c = 0; c < 3; c++) {
+            all.set(k * City.FACTS + City.MIDDLE + c, (int) (65536 * sum[c]));
+        }
+    }
+
+    /** What stands in the numbers is told in City. @param out how far each place stands out, 0 to 255 @param meters how wide the wall is */
+    private static void deep(IntArray all, int at, int[] out, double meters) {
+        int w = City.DEEP_W, h = City.DEEP_H;
+        for (int level = 0; level < City.DEEP_LEVELS; level++) {
+            double steep = City.DEPTH / 255 * w / meters / 2;
+            int[] soft = soft(out, w, h, Math.max(1, (int) Math.round(0.22 * w / meters)));
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    double dx = steep * (out[y * w + Math.max(0, x - 1)] - out[y * w + Math.min(w - 1, x + 1)]), dy = steep * (out[Math.min(h - 1, y + 1) * w + x] - out[Math.max(0, y - 1) * w + x]);
+                    double most = Math.max(1, Math.hypot(dx, dy));
+                    all.set(at + y * w + x, out[y * w + x] | (int) Math.round(128 + 127 * dx / most) << 8 | (int) Math.round(128 + 127 * dy / most) << 16 | soft[y * w + x] << 24);
+                }
+            }
+            at += w * h;
+            var next = new int[w * h / 4];
+            for (int i = 0; i < next.length; i++) {
+                int a = i / (w / 2) * 2 * w + i % (w / 2) * 2;
+                next[i] = (out[a] + out[a + 1] + out[a + w] + out[a + w + 1] + 2) / 4;
+            }
+            out = next;
+            w /= 2;
+            h /= 2;
+        }
+    }
+
+    /** The mean of the places around, up to r to each side. */
+    private static int[] soft(int[] from, int w, int h, int r) {
+        var across = new int[from.length];
+        var to = new int[from.length];
+        for (int turn = 0; turn < 2; turn++) {
+            int[] read = turn == 0 ? from : across, write = turn == 0 ? across : to;
+            int along = turn == 0 ? w : h, rows = turn == 0 ? h : w, step = turn == 0 ? 1 : w, next = turn == 0 ? w : 1;
+            for (int j = 0; j < rows; j++) {
+                for (int i = 0; i < along; i++) {
+                    int sum = 0;
+                    for (int d = -r; d <= r; d++) {
+                        sum += read[j * next + Math.clamp(i + d, 0, along - 1) * step];
+                    }
+                    write[j * next + i * step] = sum / (2 * r + 1);
+                }
+            }
+        }
+        return to;
     }
 
     private static int[] half(int[] from, int w, int h) {

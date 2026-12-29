@@ -8,8 +8,8 @@ import java.util.zip.GZIPInputStream;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 
-/** The exact walls and roofs of all houses. tools/shapes.py made them; what the numbers are stands in City. */
-record Shapes(IntArray cells, FloatArray forms) {
+/** The exact walls and roofs of all houses. tools/shapes.py made them; what the numbers are stands in City. @param tallest the highest place of each layer, above the sea */
+record Shapes(IntArray cells, FloatArray forms, float[] tallest) {
 
     private static final double MARGIN = 0.25; // a cell knows walls that are so close
 
@@ -34,7 +34,9 @@ record Shapes(IntArray cells, FloatArray forms) {
             for (int i = 0; i < forms.getSize(); i++) {
                 forms.set(i, numbers.getFloat());
             }
-            return new Shapes(cells(middles, many, forms, roofs * City.ROOF, numbers(in, 2 * walls)), forms);
+            var sides = numbers(in, 2 * walls);
+            float[] tallest = tallest(many, forms, sides);
+            return new Shapes(cells(middles, many, forms, roofs * City.ROOF, sides), forms, tallest);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -42,6 +44,17 @@ record Shapes(IntArray cells, FloatArray forms) {
 
     private static ByteBuffer numbers(GZIPInputStream in, int many) throws IOException {
         return ByteBuffer.wrap(in.readNBytes(4 * many)).order(ByteOrder.LITTLE_ENDIAN);
+    }
+
+    private static float[] tallest(int[] many, FloatArray forms, ByteBuffer sides) {
+        var all = new float[many.length];
+        for (int layer = 0, at = 0; layer < many.length; layer++) {
+            for (int end = at + 8 * many[layer]; at < end; at += 4) {
+                int roof = sides.getInt(at) * City.ROOF;
+                all[layer] = roof > 0 ? Math.max(all[layer], forms.get(roof + 12) + forms.get(roof + 11)) : all[layer];
+            }
+        }
+        return all;
     }
 
     /** Finds out which walls pass each cell. */

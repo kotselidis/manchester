@@ -56,17 +56,40 @@ option { color: #222; background: #fff; }
 #real { text-decoration: none; }
 button:hover, select:hover, #real:hover { border-color: currentColor; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-[aria-pressed=true]:not(#voice) { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+[aria-pressed=true]:not(#voice, #music, #info) { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 #play, #begin { background: #b23a24; border-color: #b23a24; color: #fff; }
 #start { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(520px, 90vw); padding: 28px 32px; border-radius: 14px; background: #f6efdff2; color: #2b2219; text-align: center; box-shadow: 0 10px 60px #0005; }
 #start p { font-size: 23px; line-height: 1.35; margin-bottom: 20px; text-wrap: balance; }
 #start div { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 #start button { font-size: 18px; padding: 11px 20px; --box: transparent; --edge: #2b221966; }
 #start #begin { background: #b23a24; }
-#card { position: relative; justify-self: start; max-width: 460px; padding: 16px 20px; border-radius: 10px; background: #f6efdff5; color: #2b2219; box-shadow: 0 6px 40px #0004; }
-#card h2 { font-size: 22px; line-height: 1.2; margin: 0 28px 6px 0; }
-#card a { display: inline-block; margin-top: 8px; color: #9a2f1c; }
 #close { position: absolute; right: 8px; top: 8px; padding: 0 9px; border: 0; background: none; font-size: 24px; line-height: 32px; }
+#pane { position: fixed; left: 32px; top: 148px; width: 348px; max-height: calc(100vh - 416px); overflow: auto; padding: 16px 18px; border-radius: 10px; background: #f6efdff2; color: #2b2219; box-shadow: 0 6px 40px #0004; scrollbar-width: thin; }
+#pane h2 { margin: 0 28px 8px 0; font-size: 23px; line-height: 1.2; }
+#when { margin-right: 28px; font-size: 15px; color: #9a2f1c; }
+#story { margin-bottom: 10px; }
+#pane a, #credits a { color: #9a2f1c; }
+#pane dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 12px 0; font-size: 15px; }
+#pane dt { margin: 0; font-weight: 400; opacity: .75; }
+#pane dd { margin: 0; font-weight: 600; }
+#pane figure { margin: 12px 0; }
+#pane img { display: block; width: 100%; height: auto; border-radius: 6px; }
+#first img { max-height: 200px; object-fit: cover; object-position: 50% 35%; }
+#pane figcaption { margin-top: 4px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+#links { padding: 0; list-style: none; line-height: 1.7; }
+.photo #pane { display: none; }
+#tech { margin-bottom: 10px; padding: 9px 12px 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--box); text-align: left; text-shadow: none; font-size: 13px; line-height: 1.4; }
+#gpu { font-weight: 700; }
+#tech dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin-top: 4px; }
+#tech dt { margin: 0; font-weight: 400; opacity: .8; }
+#tech dd { margin: 0; font-variant-numeric: tabular-nums; }
+#tech a { color: inherit; }
+#credits { width: min(900px, 94vw); max-width: none; }
+#credits h3 { margin: 22px 0 4px; font-size: 18px; }
+#credits table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.35; }
+#credits th, #credits td { padding: 5px 14px 5px 0; border-top: 1px solid #2b221922; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+#credits th { width: 42%; } #credits td:last-child { width: 20%; }
+#credits form { margin-top: 18px; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #e8dfc8; color: #2b2219; font-size: 22px; }
 #labels p { position: fixed; left: 0; top: -52px; height: 52px; padding: 2px 9px; white-space: nowrap; font-size: 15px; line-height: 22px; pointer-events: none; color: #fff; background: linear-gradient(#5b1d12e8, #5b1d12e8) 0 0 / 100% 26px no-repeat; border-left: 2px solid #5b1d12; }
 #labels b { margin-left: 8px; font-weight: 400; color: #ffd9c4; }
@@ -86,7 +109,7 @@ dialog a { color: #9a2f1c; }
 dialog button { background: transparent; }
 dialog h2 { outline: none; }
 @media (max-width: 700px) {
-  footer, header { left: 12px; right: 12px; } #corner { right: 12px; top: 16px; width: 110px; } #little { width: 110px; height: 110px; } #gpu, #hint { display: none; }
+  footer, header { left: 12px; right: 12px; } #corner { right: 12px; top: 16px; width: 110px; } #little { width: 110px; height: 110px; } #tech, #hint { display: none; }
   #caption { font-size: 16px; } #year { font-size: 36px; } #street { font-size: 18px; } nav { flex-wrap: nowrap; overflow-x: auto; } nav > * { flex: none; }
-  #legend { gap: 0 12px; font-size: 13px; } #card { max-height: 34vh; overflow: auto; } #years button { font-size: 12px; padding: 1px 3px; }
+  #legend { gap: 0 12px; font-size: 13px; } #pane { left: 12px; top: 120px; width: min(300px, 60vw); max-height: 34vh; } #years button { font-size: 12px; padding: 1px 3px; }
 }

@@ -1,0 +1,810 @@
+{
+ "open": {
+  "when": "About 1650",
+  "text": "The oldest map that we could use shows the town at about this time. We know it from a later print. Even then Manchester lived from cloth: Humphrey Chetham, whose library you will see next, became rich by buying and selling it.",
+  "facts": [],
+  "links": [],
+  "photos": [
+   "Map of manchester circa 1650.jpg"
+  ]
+ },
+ "romans": {
+  "when": "Around the year 79",
+  "text": "The fort guarded two main Roman roads. Most of what was left of it disappeared at the end of the 18th century, under a canal and later under a railway. Today a piece of its wall and a gatehouse stand here again. They are rebuilt.",
+  "facts": [
+   [
+    "Also called",
+    "Mancunium"
+   ],
+   [
+    "Soldiers",
+    "A cohort of auxiliaries"
+   ]
+  ],
+  "links": [
+   [
+    "Science and Industry Museum, close by",
+    "https://www.scienceandindustrymuseum.org.uk/"
+   ]
+  ],
+  "photos": [
+   "Romeinse ruines (2).jpg",
+   "Mamucium wall section.JPG"
+  ]
+ },
+ "library": {
+  "when": "1653",
+  "text": "It is the oldest free public library in the English-speaking world. It holds more than 100,000 printed books, and more than 1,000 manuscripts, 41 of them from the Middle Ages. You can still see the window where Marx and Engels worked.",
+  "facts": [
+   [
+    "Founder",
+    "Humphrey Chetham, 1580 to 1653"
+   ],
+   [
+    "Printed books",
+    "More than 100,000"
+   ]
+  ],
+  "links": [
+   [
+    "The library itself",
+    "https://library.chethams.com/"
+   ],
+   [
+    "Humphrey Chetham",
+    "https://en.wikipedia.org/wiki/Humphrey_Chetham"
+   ]
+  ],
+  "photos": [
+   "Chetham's Library 2015 1.jpg",
+   "Chetham's Library - The Marx, Engels alcove.jpg"
+  ]
+ },
+ "cotton": {
+  "when": "1782",
+  "text": "The mill had a water wheel of about 9 m. A steam engine pumped the water back up, so that it could turn the wheel again. The mill burned down in 1854, was built again, and was destroyed for good in the bombing of 1940.",
+  "facts": [
+   [
+    "Water wheel",
+    "30 feet across"
+   ],
+   [
+    "Lost",
+    "1940"
+   ]
+  ],
+  "links": [
+   [
+    "Richard Arkwright",
+    "https://en.wikipedia.org/wiki/Richard_Arkwright"
+   ]
+  ],
+  "photos": []
+ },
+ "peterloo": {
+  "when": "16 August 1819",
+  "text": "At that time, only about 11 of 100 men had the right to vote, and very few of them lived in the industrial north. A newspaper called the day Peterloo, a bitter joke about the battle of Waterloo four years before. It also led to the founding of the Manchester Guardian, today The Guardian.",
+  "facts": [
+   [
+    "People there",
+    "Around 60,000"
+   ],
+   [
+    "Killed",
+    "About 18"
+   ],
+   [
+    "Injured",
+    "400 to 700"
+   ]
+  ],
+  "links": [
+   [
+    "People's History Museum",
+    "https://phm.org.uk/"
+   ]
+  ],
+  "photos": [
+   "Peterloo Massacre.png",
+   "Peterloo Memorial (geograph 6240951).jpg"
+  ]
+ },
+ "railway": {
+  "when": "15 September 1830",
+  "text": "It is the oldest railway terminus that still stands. So many people and goods came that the station was too small within weeks. Passengers used it only until 1844, when trains went on to Victoria station. Goods came until 1975. Since 1983 it has been a museum.",
+  "facts": [
+   [
+    "Passengers",
+    "1830 to 1844"
+   ],
+   [
+    "Goods",
+    "Until 1975"
+   ]
+  ],
+  "links": [
+   [
+    "Science and Industry Museum",
+    "https://www.scienceandindustrymuseum.org.uk/"
+   ]
+  ],
+  "photos": [
+   "Liverpool Road railway station, Manchester.jpg",
+   "Entrance into Manchester across Water Street, from Bury's Liverpool and Manchester Railway, 1831 - artfinder 267571.jpg"
+  ]
+ },
+ "street": {
+  "when": "1850",
+  "text": "Deansgate is one of the oldest roads of the city, and the longest in its center, at more than a mile. The name has nothing to do with a gate: \"gata\" is an old Norse word for a way. The first part is said to come from a lost river, the Dene.",
+  "facts": [
+   [
+    "Length",
+    "More than 1.6 km"
+   ]
+  ],
+  "links": [
+   [
+    "The old maps",
+    "https://maps.nls.uk/"
+   ]
+  ],
+  "photos": [
+   "Manchester Deansgate.jpg"
+  ]
+ },
+ "engels": {
+  "when": "From 1842",
+  "text": "The book is \"The Condition of the Working Class in England\", printed in 1845. Later Engels worked in the family's cotton business in Manchester for two decades, and with this money he helped Karl Marx in London. No picture of Mary Burns is known.",
+  "facts": [
+   [
+    "Mary Burns",
+    "1821 to 1863"
+   ],
+   [
+    "The book",
+    "1845"
+   ]
+  ],
+  "links": [
+   [
+    "Read the book",
+    "https://www.marxists.org/archive/marx/works/1845/condition-working-class/"
+   ],
+   [
+    "Mary Burns",
+    "https://en.wikipedia.org/wiki/Mary_Burns"
+   ]
+  ],
+  "photos": [
+   "Friedrich Engels-1840-cropped.jpg",
+   "Ermen and Engels mill in Weaste, Salford.jpg"
+  ]
+ },
+ "ancoats": {
+  "when": "From 1797",
+  "text": "Adam and George Murray came from Scotland. They first built machines for spinning, and then mills to put them in. By 1806 theirs were the largest in the world. Boats brought cotton and coal through a tunnel into a basin in the middle of the yard. Cotton was made here until the 1950s.",
+  "facts": [
+   [
+    "Old Mill",
+    "Begun in 1797"
+   ],
+   [
+    "Workers",
+    "About 1,000"
+   ]
+  ],
+  "links": [
+   [
+    "Ancoats",
+    "https://en.wikipedia.org/wiki/Ancoats"
+   ]
+  ],
+  "photos": [
+   "Murrays Mills 2008.jpg",
+   "McConnel & Company mills, about 1820.jpg"
+  ]
+ },
+ "painting": {
+  "when": "1852",
+  "text": "Queen Victoria ordered this picture. Wyld was a wine merchant before he became a painter, and he lived mostly in France. On the moor, people had met in 1838 to ask for the right to vote.",
+  "facts": [
+   [
+    "Painter",
+    "William Wyld, 1806 to 1889"
+   ]
+  ],
+  "links": [
+   [
+    "William Wyld",
+    "https://en.wikipedia.org/wiki/William_Wyld"
+   ]
+  ],
+  "photos": [
+   "Wyld, William - Manchester from Kersal Moor, with rustic figures and goats - Google Art Project.jpg",
+   "William Wyld (1806-1886) par E. Carjat vers 1865.jpg"
+  ]
+ },
+ "lincoln": {
+  "when": "31 December 1862",
+  "text": "Lincoln wrote back on the 19th of January 1863 and thanked the workers of Lancashire. A statue of him stands in Lincoln Square. Many families lived from soup kitchens, until the cotton came again in 1864.",
+  "facts": [
+   [
+    "Cotton famine",
+    "1861 to 1865"
+   ]
+  ],
+  "links": [
+   [
+    "People's History Museum",
+    "https://phm.org.uk/"
+   ]
+  ],
+  "photos": [
+   "Abraham lincoln manchester england.jpg",
+   "Cotton famine 202105.jpg"
+  ]
+ },
+ "townhall": {
+  "when": "1877",
+  "text": "The clock tower is 85 m high, and its bell is called Great Abel. The twelve murals in the Great Hall took Ford Madox Brown years. Since 2018 the building has been closed, because it is being repaired.",
+  "facts": [
+   [
+    "Architect",
+    "Alfred Waterhouse"
+   ],
+   [
+    "Tower",
+    "85 m"
+   ],
+   [
+    "Listed",
+    "Grade I"
+   ]
+  ],
+  "links": [
+   [
+    "The murals",
+    "https://en.wikipedia.org/wiki/The_Manchester_Murals"
+   ]
+  ],
+  "photos": [
+   "Manchester Town Hall from Lloyd St.jpg",
+   "Manchester Town Hall, Great Hall.jpg"
+  ]
+ },
+ "plan": {
+  "when": "1888 to 1889",
+  "text": "The plan has a scale of 1 to 500, so a house of 10 m is 2 cm long on it. You can look at the sheets yourself on the pages of the National Library of Scotland.",
+  "facts": [
+   [
+    "Surveyed by",
+    "Ordnance Survey"
+   ],
+   [
+    "Scale",
+    "1 to 500"
+   ]
+  ],
+  "links": [
+   [
+    "The old maps",
+    "https://maps.nls.uk/"
+   ]
+  ],
+  "photos": []
+ },
+ "rylands": {
+  "when": "1 January 1900",
+  "text": "It looks like a church, but it was planned like the library of an Oxford college, only larger. It holds a Gutenberg Bible, and a small piece of papyrus that may be the oldest known text of the New Testament. Since 1972 it has been part of the university.",
+  "facts": [
+   [
+    "Founder",
+    "Enriqueta Rylands"
+   ],
+   [
+    "Architect",
+    "Basil Champneys"
+   ],
+   [
+    "Listed",
+    "Grade I"
+   ]
+  ],
+  "links": [
+   [
+    "The library itself",
+    "https://www.library.manchester.ac.uk/rylands/"
+   ]
+  ],
+  "photos": [
+   "The John Rylands Library.jpg",
+   "JRL19060215.jpg"
+  ]
+ },
+ "votes": {
+  "when": "13 October 1905",
+  "text": "Christabel Pankhurst was born in Manchester. She studied law at the university here, but as a woman she was not allowed to work as a lawyer. The house where her mother founded the movement is a museum today.",
+  "facts": [
+   [
+    "Christabel Pankhurst",
+    "1880 to 1958"
+   ],
+   [
+    "The movement",
+    "Women's Social and Political Union"
+   ]
+  ],
+  "links": [
+   [
+    "Pankhurst Museum",
+    "https://www.pankhurstmuseum.com/"
+   ],
+   [
+    "Emmeline Pankhurst",
+    "https://en.wikipedia.org/wiki/Emmeline_Pankhurst"
+   ]
+  ],
+  "photos": [
+   "Christabel Pankhurst on December 6, 1918 - LCCN2014697822 (cropped).jpg",
+   "Emmeline Pankhurst, seated (1913).jpg"
+  ]
+ },
+ "blitz": {
+  "when": "22 to 24 December 1940",
+  "text": "In two nights, 467 tons of bombs fell on the city, and almost 2,000 containers with fire bombs. More than 2,000 people were injured. In Salford, next to the city, more than 215 people died.",
+  "facts": [
+   [
+    "Killed in the city",
+    "About 684"
+   ],
+   [
+    "Injured",
+    "More than 2,000"
+   ]
+  ],
+  "links": [],
+  "photos": [
+   "Air Raid Damage in Britain- Manchester HU49833.jpg"
+  ]
+ },
+ "baby": {
+  "when": "21 June 1948",
+  "text": "Frederic Williams, Tom Kilburn and Geoff Tootill built it. It had a memory of 1,024 bits, and could only subtract. Its first program had 17 instructions, ran for about 52 minutes, and found the right answer: 131,072. A replica stands in the Science and Industry Museum.",
+  "facts": [
+   [
+    "Memory",
+    "32 words of 32 bits"
+   ],
+   [
+    "Speed",
+    "About 1,100 instructions a second"
+   ]
+  ],
+  "links": [
+   [
+    "Science and Industry Museum",
+    "https://www.scienceandindustrymuseum.org.uk/"
+   ]
+  ],
+  "photos": [
+   "SSEM Manchester museum close up.jpg"
+  ]
+ },
+ "ruins": {
+  "when": "About 1955",
+  "text": "Ten years after the war, many plots were still empty. The Free Trade Hall opened again in 1951, behind two of its old walls. In Portland Street, new houses no longer kept to the old line of the street.",
+  "facts": [],
+  "links": [
+   [
+    "The old maps",
+    "https://maps.nls.uk/"
+   ]
+  ],
+  "photos": [
+   "Air Raid Damage in Britain- Manchester HU49833.jpg"
+  ]
+ },
+ "music": {
+  "when": "4 June and 20 July 1976",
+  "text": "The room held 150 people. Ten years before, in the big hall below, somebody in the audience had shouted \"Judas!\" at Bob Dylan, because he played an electric guitar. Today the building is a hotel.",
+  "facts": [
+   [
+    "Architect",
+    "Edward Walters"
+   ],
+   [
+    "Built",
+    "1853 to 1856"
+   ]
+  ],
+  "links": [
+   [
+    "Bob Dylan's concert",
+    "https://en.wikipedia.org/wiki/The_Bootleg_Series_Vol._4:_Bob_Dylan_Live_1966,_The_%22Royal_Albert_Hall%22_Concert"
+   ]
+  ],
+  "photos": [
+   "The Free Trade Hall, Manchester.jpg"
+  ]
+ },
+ "bomb": {
+  "when": "15 June 1996, 11:17",
+  "text": "It was the biggest bomb in Great Britain since the Second World War. The warning came about 90 minutes before. Insurers put the damage at 700 million pounds. A red post box stood a few meters away and survived. It is still there, with a small plaque.",
+  "facts": [
+   [
+    "Injured",
+    "More than 200"
+   ],
+   [
+    "Moved to safety",
+    "At least 75,000"
+   ]
+  ],
+  "links": [],
+  "photos": [
+   "Manchester 1996 bomb epicentre.jpg",
+   "1996 Manchester Bombing mailbox.jpg"
+  ]
+ },
+ "laser": {
+  "when": "7 February 2002",
+  "text": "The plane sends light down and measures how long it takes to come back. That gives the height of each square meter. Everyone can download these measurements for free, for nearly all of England.",
+  "facts": [
+   [
+    "Measured by",
+    "Environment Agency"
+   ],
+   [
+    "One height for",
+    "1 square meter"
+   ]
+  ],
+  "links": [
+   [
+    "Download the measurements",
+    "https://environment.data.gov.uk/survey"
+   ]
+  ],
+  "photos": []
+ },
+ "skyline": {
+  "when": "2006 and 2018",
+  "text": "The Beetham Tower has 47 floors and is 169 m high. It is only a tenth as wide as it is high on its narrow side. The hum is close to the B below the middle C of a piano. Until 2018 it was the tallest building in Great Britain outside London.",
+  "facts": [
+   [
+    "Beetham Tower",
+    "169 m, by SimpsonHaugh"
+   ],
+   [
+    "Deansgate Square",
+    "201 m"
+   ]
+  ],
+  "links": [
+   [
+    "Deansgate Square",
+    "https://en.wikipedia.org/wiki/Deansgate_Square"
+   ]
+  ],
+  "photos": [
+   "Beetham Tower from below.jpg",
+   "Deansgate Square & Elizabeth Tower Manchester Winter 2020.jpg"
+  ]
+ },
+ "today": {
+  "when": "Since 2020",
+  "text": "The outlines come from OpenStreetMap, a map of the world that volunteers draw. Anyone can add a missing house.",
+  "facts": [],
+  "links": [
+   [
+    "OpenStreetMap",
+    "https://www.openstreetmap.org/#map=16/53.4720/-2.2510"
+   ]
+  ],
+  "photos": [
+   "Manchester & Salford Skyline 2020.jpg"
+  ]
+ },
+ "window": {
+  "when": "1889 and today",
+  "text": "In the 19th century, this street was where Manchester showed its wealth, with one great warehouse beside the other. The largest was built for the cloth merchants S. & J. Watts, and each of its floors has another style. Today it is a hotel.",
+  "facts": [
+   [
+    "Watts Warehouse",
+    "1856"
+   ]
+  ],
+  "links": [
+   [
+    "Watts Warehouse",
+    "https://en.wikipedia.org/wiki/Britannia_Hotel_Manchester"
+   ]
+  ],
+  "photos": [
+   "Watts Warehouse Manchester.jpg",
+   "Portland Street, Manchester - geograph.org.uk - 489269.jpg"
+  ]
+ },
+ "university": {
+  "when": "Since 1824",
+  "text": "In its present form the university began in 2004, when two universities became one. 26 winners of the Nobel Prize have studied or worked here.",
+  "facts": [
+   [
+    "Nobel Prizes",
+    "26 people"
+   ],
+   [
+    "On Oxford Road",
+    "Since 1873"
+   ]
+  ],
+  "links": [
+   [
+    "The university itself",
+    "https://www.manchester.ac.uk/"
+   ],
+   [
+    "Ernest Rutherford",
+    "https://en.wikipedia.org/wiki/Ernest_Rutherford"
+   ]
+  ],
+  "photos": [
+   "Old Quadrangle, Manchester 1.jpg",
+   "Whitworth Hall Manchester.jpg"
+  ]
+ },
+ "graphene": {
+  "when": "2004",
+  "text": "The atoms form hexagons, as in a honeycomb. It is the thinnest material in the world, and very strong. It conducts electricity well, and one can nearly see through it. The picture is a drawing, not a photo.",
+  "facts": [
+   [
+    "Thickness",
+    "One atom"
+   ],
+   [
+    "Nobel Prize",
+    "2010"
+   ]
+  ],
+  "links": [
+   [
+    "Graphene at the university",
+    "https://www.graphene.manchester.ac.uk/"
+   ],
+   [
+    "The Nobel Prize",
+    "https://www.nobelprize.org/prizes/physics/2010/summary/"
+   ]
+  ],
+  "photos": [
+   "Graphen.jpg",
+   "Nobelpriset i fysik 2010.png"
+  ]
+ },
+ "united": {
+  "when": "Since 1878",
+  "text": "The four businessmen each gave 500 pounds. Since 1910 the team has played at Old Trafford. Of the 23 people who died after the crash in Munich, eight were players. Ten years later, in 1968, the team won the European Cup, as the first from England.",
+  "facts": [
+   [
+    "Old Trafford",
+    "Since 1910"
+   ],
+   [
+    "Munich",
+    "6 February 1958"
+   ]
+  ],
+  "links": [
+   [
+    "The club itself",
+    "https://www.manutd.com/en"
+   ],
+   [
+    "The Munich air disaster",
+    "https://en.wikipedia.org/wiki/Munich_air_disaster"
+   ]
+  ],
+  "photos": [
+   "Man.utd 1905-06 dailygraph.jpg",
+   "Munich air disaster plaque.jpg"
+  ]
+ },
+ "city": {
+  "when": "Since 1880",
+  "text": "In 1934, 84,569 people came to Maine Road for one match. For more than 80 years, no club in England had more at its own ground. The present stadium was built for the Commonwealth Games of 2002.",
+  "facts": [
+   [
+    "First called",
+    "St. Mark's (West Gorton)"
+   ],
+   [
+    "This stadium",
+    "Since 2003"
+   ]
+  ],
+  "links": [
+   [
+    "The club itself",
+    "https://www.mancity.com/"
+   ],
+   [
+    "The stadium",
+    "https://en.wikipedia.org/wiki/City_of_Manchester_Stadium"
+   ]
+  ],
+  "photos": [
+   "Etihad Stadium.jpg",
+   "St Marks 1884.jpg"
+  ]
+ },
+ "bees": {
+  "when": "Since 1842",
+  "text": "In that year the city got its coat of arms. Above the shield, seven bees fly over a globe. The motto below it means \"by wisdom and effort\".",
+  "facts": [
+   [
+    "On the coat of arms",
+    "Seven bees"
+   ]
+  ],
+  "links": [
+   [
+    "The bombing of 2017",
+    "https://en.wikipedia.org/wiki/Manchester_Arena_bombing"
+   ]
+  ],
+  "photos": [
+   "Manchester bee 2 (cropped).jpg",
+   "Coat of arms of Manchester under Town Hall tower - geograph.org.uk - 1128074.jpg"
+  ]
+ },
+ "cathedral": {
+  "when": "From 1421",
+  "text": "It became a cathedral in 1847. Wooden angels with golden instruments hold up its roof. The bomb of 1940 destroyed the Lady Chapel and all the Victorian windows. The bomb of 1996 damaged it again.",
+  "facts": [
+   [
+    "Cathedral",
+    "Since 1847"
+   ],
+   [
+    "Listed",
+    "Grade I"
+   ]
+  ],
+  "links": [
+   [
+    "The cathedral itself",
+    "https://www.manchestercathedral.org/"
+   ]
+  ],
+  "photos": [
+   "Manchester Cathedral (4).jpg",
+   "Manchester Cathedral Nave.jpg"
+  ]
+ },
+ "inn": {
+  "when": "1552",
+  "text": "It has been a shop for cloth, a workshop for optical instruments and a shop for fishing tackle. The writer John Byrom was born in it in 1692. It got its license as a pub in 1830.",
+  "facts": [
+   [
+    "Built",
+    "1552"
+   ],
+   [
+    "Moved",
+    "300 m, until 1999"
+   ]
+  ],
+  "links": [],
+  "photos": [
+   "The Old Wellington, Manchester.jpg"
+  ]
+ },
+ "exchange": {
+  "when": "Since 1729",
+  "text": "This was the first exchange; the building of today is from the 19th and 20th century. The trade had a dark side: enslaved people in America had to pick much of the cotton. The bomb of 1996 damaged the building. The theatre inside is a round room that stands in the middle of the hall.",
+  "facts": [
+   [
+    "Extended",
+    "1914 to 1931"
+   ],
+   [
+    "Theatre",
+    "Since 1976"
+   ]
+  ],
+  "links": [
+   [
+    "The theatre itself",
+    "https://www.royalexchange.co.uk/"
+   ]
+  ],
+  "photos": [
+   "Royal Exchange Manchester central hall.jpg",
+   "Manchester Exchange, 1859.jpg"
+  ]
+ },
+ "round": {
+  "when": "17 July 1934",
+  "text": "King George V opened it. Manchester was the first city to open a public library after the law of 1850 allowed it, and Charles Dickens came to the ceremony in 1852. The round library was renewed until 2014.",
+  "facts": [
+   [
+    "Architect",
+    "E. Vincent Harris"
+   ],
+   [
+    "Listed",
+    "Grade II*"
+   ]
+  ],
+  "links": [],
+  "photos": [
+   "Central Library, St. Peter's Square, Manchester - geograph.org.uk - 8129704.jpg",
+   "Manchester Central Library England.jpg"
+  ]
+ },
+ "midland": {
+  "when": "1903",
+  "text": "A railway company built it for its guests, opposite its station. It had a theatre with 1,000 seats, and in its first year more than 70,000 guests. The Beatles were once not let into its French restaurant, because of their clothes.",
+  "facts": [
+   [
+    "Architect",
+    "Charles Trubshaw"
+   ],
+   [
+    "Cost",
+    "More than 1 million pounds"
+   ]
+  ],
+  "links": [
+   [
+    "Rolls-Royce",
+    "https://en.wikipedia.org/wiki/Rolls-Royce_Limited"
+   ]
+  ],
+  "photos": [
+   "Midland Hotel west, Manchester.jpg"
+  ]
+ },
+ "hacienda": {
+  "when": "1982 to 1997",
+  "text": "Before, it was a shop and warehouse of a yacht builder. Ben Kelly designed the club. In January 1984, Madonna sang here, at her first show in Great Britain. In the catalog of Factory Records, the club itself had a number: FAC 51.",
+  "facts": [
+   [
+    "Designer",
+    "Ben Kelly"
+   ]
+  ],
+  "links": [
+   [
+    "Factory Records",
+    "https://en.wikipedia.org/wiki/Factory_Records"
+   ]
+  ],
+  "photos": [
+   "Haciendaapartments.jpg"
+  ]
+ },
+ "turing": {
+  "when": "1912 to 1954",
+  "text": "The statue was unveiled on his birthday, the 23rd of June, in 2001. Glyn Hughes made it. The bench carries a line of letters that is meant to be in the code of the Enigma, the machine whose messages Turing helped to read in the war.",
+  "facts": [
+   [
+    "Sculptor",
+    "Glyn Hughes"
+   ],
+   [
+    "Statue",
+    "2001"
+   ]
+  ],
+  "links": [
+   [
+    "Alan Turing",
+    "https://en.wikipedia.org/wiki/Alan_Turing"
+   ]
+  ],
+  "photos": [
+   "Alan Turing 18-10-2009 11-10-27.JPG"
+  ]
+ }
+}

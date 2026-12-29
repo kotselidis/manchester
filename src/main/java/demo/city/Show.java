@@ -26,7 +26,7 @@ public class Show {
     }
 
     /** @param mode film, air or street @param at seconds of the film, of so many @param chapter of the film, or the stop where the visitor is @param street its name today @param x, y meters from the middle @param yaw where the camera looks @param away how far away from what it looks at @param built how much the houses look built @param took milliseconds for the last picture @param cuts how often the view jumped: the page then blends from the picture before */
-    public record State(String mode, double at, double of, String chapter, double time, int year, double other, int otherYear, int window, double[] point, double night, double paint, boolean playing, boolean names, String street, double x, double y, double yaw, double away, double built, List<Label> labels, List<Label> stops, double took, String gpu, int cuts) {
+    public record State(String mode, double at, double of, String chapter, double time, int year, double other, int otherYear, int window, double[] point, double night, double paint, boolean playing, boolean names, String street, double x, double y, double yaw, double away, double built, List<Label> labels, List<Label> stops, double took, int wide, String gpu, int cuts) {
     }
 
     /** A building of a known year or a stop of the story, and where its roof is in the picture, in parts of the width and height. */
@@ -101,7 +101,7 @@ public class Show {
             }
             var scene = mode == Mode.FILM ? film(seconds) : visit(seconds);
             long start = System.nanoTime();
-            var picture = painter.paint(scene);
+            var picture = painter.paint(scene, true);
             double took = (System.nanoTime() - start) / 1e6;
             return new Frame(state(scene, took), picture);
         }).get();
@@ -112,7 +112,7 @@ public class Show {
         boolean low = s.look().away() < 10;
         street = low ? streets.name(eye[0], eye[1], street) : null;
         String chapter = mode == Mode.FILM ? film.chapter(at).id() : stop;
-        return new State(mode.name().toLowerCase(), at, film.takes(), chapter, s.time(), year(s.time()), s.other(), year(s.other()), s.window() == 1 && s.x() >= 1 ? 0 : s.window(), new double[] {s.x(), s.y()}, s.night(), s.paint(), playing, names, street, eye[0], eye[1], s.look().yaw(), s.look().away(), s.built(), labels(s), stops(s), took, gpu, cuts + (mode == Mode.FILM ? film.cuts(at) : 0));
+        return new State(mode.name().toLowerCase(), at, film.takes(), chapter, s.time(), year(s.time()), s.other(), year(s.other()), s.window() == 1 && s.x() >= 1 ? 0 : s.window(), new double[] {s.x(), s.y()}, s.night(), s.paint(), playing, names, street, eye[0], eye[1], s.look().yaw(), s.look().away(), s.built(), labels(s), stops(s), took, painter.wide(), gpu, cuts + (mode == Mode.FILM ? film.cuts(at) : 0));
     }
 
     private static int year(double time) {

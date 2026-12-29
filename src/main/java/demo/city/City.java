@@ -8,7 +8,7 @@ import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 /** Draws the city: for each pixel, what a ray from the eye meets. Houses have exact edges and measured, mapped or guessed heights. Meters, x to the east, y to the north, z above the sea. */
 final class City {
 
-    static final int WIDTH = 1800, HEIGHT = 1008;
+    static final int WIDTH = 1800, HEIGHT = 1008; // of a full picture; while the camera moves, pictures can be smaller
     static final int SIDE = 3000, PHOTO = 2 * SIDE, SMALL = SIDE / 8, BIG = (SIDE + 63) / 64; // cells of 1, 0.5, 8 and 64 meters
     static final int CELLS = SIDE * SIDE, PIXELS = PHOTO * PHOTO;
     static final int FAR = 1400, CELL = 8; // the land around, and its meters per cell
@@ -24,10 +24,15 @@ final class City {
     static final float MIDDLE_X = 0.513f, MIDDLE_Y = 0.507f; // the point of a cell whose roof is noted
     static final int SHEET_W = 2400, SHEET_H = 1538; // the painting
     static final float UNIT = 10.5f; // meters per step of the distance from the cathedral
-    /** Eye (0-2), right, up, ahead (3-11), focal length and how far the middle is moved down, in pixels (12, 13), how far the pixel is moved for smooth edges (14, 15), how many pictures are added up already (16), how much of the picture is the painting (17), the way the painter looks: x, y (18, 19), his focal length in pixels of the painting (20), the row of his horizon (21), the sun (22-24), how much it is night (25), the window into another time: 0 none, 1 all to the right of x, 2 a circle (26), x, y and radius in pixels (27-29), how much the houses look built and not like paper (30), how red the houses of a known year are (31), whether both times are the same as in the last picture (38), then two times: one for the picture, one for the window. */
-    static final int VIEW = 80, AGAIN = 38, WINDOW = 26, TIME = 40, OTHER = 60;
+    /** Eye (0-2), right, up, ahead (3-11), focal length and how far the middle is moved down, in pixels (12, 13), how far the pixel is moved for smooth edges (14, 15), how many pictures are added up already (16), how much of the picture is the painting (17), the way the painter looks: x, y (18, 19), his focal length in pixels of the painting (20), the row of his horizon (21), the sun (22-24), how much it is night (25), the window into another time: 0 none, 1 all to the right of x, 2 a circle (26), x, y and radius in pixels (27-29), how much the houses look built and not like paper (30), how red the houses of a known year are (31), how many pixels this picture is wide and high (33, 34), how much its focal length is stretched for whole squares of pixels (35), which heights to make again (38), then two times: one for the picture, one for the window. */
+    static final int VIEW = 104, BEFORE = 80, FRAME = 98, KEEP = 99, EXPOSE = 100, HIGHEST = 101, AGAIN = 38, WINDOW = 26, WIDE = 33, TALL = 34, STRETCH = 35, TIME = 40, OTHER = 60;
     /** In a time: how high the houses of the five plans stand (0-4), the year in steps (5), how far from the cathedral the city that is measured has come (6), how much of what came after 2020 stands (7), how much it is today around the city and in the sky (8), how much of each plan's ink is on the ground (9-13). */
     static final int YEAR = 5, REACH = 6, LATE = 7, DAY = 8, INK = 9, PLANS = 5;
+    /** How deep the walls are: for each wall picture one that is half as wide and high, in three sizes. In a number: how far a place stands out (8 bits), which way it is turned, to the right and up (8 bits each), and how far the places around it stand out (8 bits). */
+    static final int DEEP_W = WALL_W / 2, DEEP_H = WALL_H / 2, DEEP_LEVELS = 3, DEEP = DEEP_W * DEEP_H * 21 / 16, HAS_DEEP = 6, DEEP_FROM = 7, MIDDLE = 8;
+    static final float DEPTH = 0.28f; // meters from the glass to the ledges that stand out most: a guess
+    /** The light that comes from the sky and from other houses, for each square of 2 x 2 pixels: red, green, blue, of how many pictures, one over the distance, the direction of the surface. One half is of this picture, the other of the last one. Before them is room for what the rays meet. */
+    static final int GLOW = 6, SQUARES = WIDTH * HEIGHT / 4, NOTES = 3 * SQUARES;
     private static final float HALF = SIDE / 2f, NEVER = 1e9f, LOW = 0.002f, TOP = 330f; // nothing is higher than that
     private static final int GROUND = 0, DATED = 2, NOW = 3, TREE = 4, GONE = 5, NEW = 6, OLD = 10; // and one more for each later plan
 
@@ -512,6 +517,7 @@ final class City {
         int bigs = HUGE + world * BIG * BIG;
         int here = k >= 0 ? CELLS : 0; // where the ground and the trees begin
         float reach = k >= 0 ? view.get(t0 + DAY) : view.get(t0 + REACH);
+        float most = k >= 0 ? TOP : view.get(HIGHEST);
         float x0 = east(k, ox);
         float y0 = south(k, oy);
         float left = k < 0 ? 1f : ASIDE + 3f + k * NEXT;
@@ -525,7 +531,7 @@ final class City {
             float x = x0 + t * dx;
             float y = y0 + t * ey;
             float z = oz + t * dz;
-            if (x < left || y < up || x > left + wide || y > up + wide || (z > TOP && dz >= 0f) || t > to) {
+            if (x < left || y < up || x > left + wide || y > up + wide || (z > most && dz >= 0f) || t > to) {
                 state = 2;
             } else {
                 float out = leave(x, y, dx, ey, 64f);
@@ -744,8 +750,22 @@ final class City {
         return TornadoMath.max(0.7f, TornadoMath.min(1.35f, high / (ends + floors * floor)));
     }
 
-    /** What is in one place of a wall. Its picture has the ground floor, some storeys that repeat, and the crown. @param k which wall @param u meters along the picture @param w meters above the ground, and top how high the wall is, both as if it was not stretched @return the color, and behind it how much light falls through at night */
-    static int skin(IntArray walls, int k, float u, float w, float top, float pixel) {
+    /** How far a place of a wall stands out, from 0 to 1. */
+    static float out(IntArray walls, int from, int wide, int tall, float x, float y) {
+        float gx = TornadoMath.max(0f, TornadoMath.min(wide - 1.01f, part(x) * wide - 0.5f));
+        float gy = TornadoMath.max(0f, TornadoMath.min(tall - 1.01f, y * tall - 0.5f));
+        int ix = (int) gx;
+        int iy = (int) gy;
+        float fx = gx - ix;
+        float fy = gy - iy;
+        int at = from + iy * wide + ix;
+        float a = (walls.get(at) & 255) * (1f - fx) + (walls.get(at + 1) & 255) * fx;
+        float b = (walls.get(at + wide) & 255) * (1f - fx) + (walls.get(at + wide + 1) & 255) * fx;
+        return (a * (1f - fy) + b * fy) / 255f;
+    }
+
+    /** What is in one place of a wall. Its picture has the ground floor, some storeys that repeat, and the crown. @param k which wall @param u meters along the picture @param w meters above the ground, and top how high the wall is, both as if it was not stretched @param note where to write how much of the sun comes there, how much of the sky, and which way it is turned @param right, up how far a ray goes to the side for each meter into the wall, and the same for the sun if it shines there @return the color, and behind it how much light falls through at night */
+    static int skin(IntArray walls, FloatArray note, int id, int k, float u, float w, float top, float pixel, float right, float up, boolean sunny, float sunRight, float sunUp) {
         float wide = walls.get(k * FACTS) / 1000f;
         float base = walls.get(k * FACTS + 1) / 1000f;
         float floor = walls.get(k * FACTS + 2) / 1000f;
@@ -768,14 +788,79 @@ final class City {
         }
         float px = part(u / wide);
         float py = 1f - y / all;
+        float strong = walls.get(k * FACTS + HAS_DEEP) / 100f * (1f - smooth(0.07f, 0.16f, pixel));
+        float sun = 1f;
+        float open = 1f;
+        float turned = 128 * 256 + 128;
+        float colorX = px;
+        float colorY = py;
+        if (strong > 0f) {
+            int size = pixel < 0.035f ? 0 : (pixel < 0.07f ? 1 : 2);
+            int dw = DEEP_W >> size;
+            int dh = DEEP_H >> size;
+            int at = walls.get(k * FACTS + DEEP_FROM) + (size > 0 ? DEEP_W * DEEP_H : 0) + (size > 1 ? DEEP_W * DEEP_H / 4 : 0);
+            float deep = DEPTH * strong;
+            float stepX = right * deep / wide;
+            float stepY = -up * deep / all;
+            // the ray goes into the wall until it is behind its surface
+            int steps = 4 + (int) TornadoMath.min(8f, 2f * (TornadoMath.abs(right) + TornadoMath.abs(up)));
+            float last = 0f;
+            boolean go = out(walls, at, dw, dh, px, py) < 1f;
+            float in = 0f;
+            for (int i = 1; i <= steps && go; i++) {
+                float f = (float) i / steps;
+                float now = 1f - out(walls, at, dw, dh, px + f * stepX, py + f * stepY) - f;
+                if (now <= 0f || i == steps) {
+                    in = f;
+                    go = false;
+                } else {
+                    last = f;
+                }
+            }
+            for (int i = 0; i < 5; i++) { // and then exactly there
+                float f = 0.5f * (last + in);
+                if (1f - out(walls, at, dw, dh, px + f * stepX, py + f * stepY) - f <= 0f) {
+                    in = f;
+                } else {
+                    last = f;
+                }
+            }
+            px = part(px + in * stepX);
+            py = TornadoMath.max(0f, TornadoMath.min(1f, py + in * stepY));
+            int there = tap(walls, at, dw, dh, px, py);
+            float stands = (there & 255) / 255f;
+            float sideways = (((there >> 8) & 255) - 128f) / 127f;
+            float upward = (((there >> 16) & 255) - 128f) / 127f;
+            if (sideways * sideways + upward * upward > 0.3f && in > 0f) { // the side of an opening looks like the wall around it
+                float away = 0.045f / TornadoMath.max(0.045f, TornadoMath.sqrt(right * right + up * up));
+                colorX = part(px + away * right / wide);
+                colorY = TornadoMath.max(0f, TornadoMath.min(1f, py - away * up / all));
+            } else {
+                colorX = px;
+                colorY = py;
+            }
+            open = 1f - strong * clamp(1.5f * (((there >> 24) & 255) / 255f - stands));
+            turned = ((there >> 8) & 255) * 256f + ((there >> 16) & 255);
+            if (sunny) { // what stands out throws a shadow
+                for (int i = 1; i <= 6; i++) {
+                    float f = i / 6f * (1f - stands);
+                    float above = stands + f + 0.03f - out(walls, at, dw, dh, px + f * sunRight * deep / wide, py - f * sunUp * deep / all);
+                    sun = TornadoMath.min(sun, clamp(1f + above * 9f));
+                }
+                sun = mix(1f, sun, strong);
+            }
+        }
+        note.set(3 * id, sun);
+        note.set(3 * id + 1, open);
+        note.set(3 * id + 2, turned);
         float level = TornadoMath.max(0f, TornadoMath.min(LEVELS - 1.01f, TornadoMath.log(TornadoMath.max(1f, 0.75f * pixel * TornadoMath.max(WALL_W / wide, WALL_H / all))) * 1.4427f));
         int l = (int) level;
         int from = WALLS * FACTS + k * wallSize();
         for (int i = 0; i < l; i++) {
             from += (WALL_W >> i) * (WALL_H >> i);
         }
-        int a = tap(walls, from, WALL_W >> l, WALL_H >> l, px, py);
-        int b = tap(walls, from + (WALL_W >> l) * (WALL_H >> l), WALL_W >> (l + 1), WALL_H >> (l + 1), px, py);
+        int a = tap(walls, from, WALL_W >> l, WALL_H >> l, colorX, colorY);
+        int b = tap(walls, from + (WALL_W >> l) * (WALL_H >> l), WALL_W >> (l + 1), WALL_H >> (l + 1), colorX, colorY);
         float f = level - l;
         int is = 0;
         for (int shift = 0; shift < 32; shift += 8) {
@@ -816,19 +901,21 @@ final class City {
         return h > (story == 0 ? 0.35f : 0.58f) ? 0.45f + 0.55f * part(h * 17f) : 0f;
     }
 
-    static void draw(KernelContext ctx, FloatArray view, FloatArray high, FloatArray ground, IntArray things, IntArray shapes, FloatArray forms, IntArray photo, IntArray walls, FloatArray far, IntArray farPhoto, IntArray sheet, FloatArray light, FloatArray depth) {
+    static void draw(KernelContext ctx, FloatArray view, FloatArray high, FloatArray ground, IntArray things, IntArray shapes, FloatArray forms, IntArray photo, IntArray walls, FloatArray far, IntArray farPhoto, IntArray sheet, FloatArray light, FloatArray depth, FloatArray matte) {
         int turn = ctx.globalIdx;
+        int wide = (int) view.get(WIDE);
+        int tall = (int) view.get(TALL);
         int square = turn / 64; // each group draws a square of 8 x 8, because rays beside each other meet the same things
-        int id = (square / (WIDTH / 8) * 8 + turn % 64 / 8) * WIDTH + square % (WIDTH / 8) * 8 + turn % 8;
-        if (turn < WIDTH * HEIGHT) {
+        int id = (square / (wide / 8) * 8 + turn % 64 / 8) * wide + square % (wide / 8) * 8 + turn % 8;
+        if (turn < wide * tall) {
             float ox = view.get(0);
             float oy = view.get(1);
             float oz = view.get(2);
             float focal = view.get(12);
-            float px = id % WIDTH + 0.5f + view.get(14);
-            float py = id / WIDTH + 0.5f + view.get(15);
-            float sx = (px - WIDTH / 2f) / focal;
-            float sy = (HEIGHT / 2f + view.get(13) - py) / focal;
+            float px = id % wide + 0.5f + view.get(14);
+            float py = id / wide + 0.5f + view.get(15);
+            float sx = (px - wide / 2f) / focal;
+            float sy = (tall / 2f + view.get(13) - py) / (focal * view.get(STRETCH));
             float dx = view.get(9) + sx * view.get(3) + sy * view.get(6);
             float dy = view.get(10) + sx * view.get(4) + sy * view.get(7);
             float dz = view.get(11) + sx * view.get(5) + sy * view.get(8);
@@ -861,6 +948,10 @@ final class City {
             float allB = 0f;
             float share = 1f; // of what the next ray sees
             float first = 0f;
+            float matteR = 0f; // how much of the light of the sky and the other houses this place gives back
+            float matteG = 0f;
+            float matteB = 0f;
+            float faces = 0f;
             float way = 0f; // so far the ray has come
             for (int bounce = 0; bounce < 2 && share > 0.015f; bounce++) {
                 // over the land around until the inner square, over that, and over the land behind it
@@ -945,6 +1036,11 @@ final class City {
                     int kind = GROUND;
                     float floor = z;
                     float wallish = 0f;
+                    float open = 1f; // how much a place in a wall sees of the sky, and of the sun
+                    float sunny = 1f;
+                    float leanX = 0f; // how the stones of a wall are turned
+                    float leanY = 0f;
+                    float leanZ = 0f;
                     if (near > 0) {
                         float cx = east(k0, x);
                         float cy = south(k0, y);
@@ -1036,7 +1132,11 @@ final class City {
                             g = mix(mix(pg, tg, now), 0.040f, wet);
                             b = mix(mix(pb, tb, now), 0.042f, wet);
                             float puddle = smooth(0.45f, 0.75f, noise(x * 0.23f + 700f, y * 0.23f + 700f)) * (1f - green);
-                            mirror = wet * 0.75f + (1f - wet) * real * night * (0.12f + 0.45f * puddle);
+                            float damp = (1f - green) * (1f - wet) * real * (1f - night) * (1f - smooth(60f, 140f, way + t)) * smooth(0.68f, 0.76f, 0.7f * noise(x * 0.31f + 900f, y * 0.31f + 900f) + 0.3f * noise(x * 1.7f + 900f, y * 1.7f + 900f)); // it often rains here
+                            r *= 1f - 0.45f * damp;
+                            g *= 1f - 0.45f * damp;
+                            b *= 1f - 0.42f * damp;
+                            mirror = wet * 0.75f + (1f - wet) * real * night * (0.12f + 0.45f * puddle) + damp * (0.04f + 0.6f * TornadoMath.pow(1f - TornadoMath.abs(dz), 4f));
                             if (wet > 0.3f) {
                                 nx = 0.02f * (noise(x * 1.1f, y * 2.3f) - 0.5f);
                                 ny = 0.02f * (noise(x * 2.1f + 40f, y * 1.3f) - 0.5f);
@@ -1099,7 +1199,25 @@ final class City {
                                 boolean simple = !blank && ((v > eaves + 0.05f && !leaning) || step < TornadoMath.min(4.5f, walls.get(skin * FACTS + 3) / 1000f + 0.6f * walls.get(skin * FACTS + 2) / 1000f));
                                 float stretch = stretched(walls, skin, forms.get(r0 + 16));
                                 float along = run < 0.55f * bay ? u - 0.5f * run + walls.get(skin * FACTS) / 1000f : fitted(walls, skin, u, run); // a narrow wall is only a pier
-                                int color = blank ? blank(u + 5000f, v, plot, pixel) : (simple ? plain(walls, skin) : skin(walls, skin, along, v / stretch, leaning ? NEVER : eaves / stretch, pixel * (0.6f + 0.4f / TornadoMath.max(0.15f, facing))));
+                                int color;
+                                if (blank) {
+                                    color = blank(u + 5000f, v, plot, pixel);
+                                } else if (simple) {
+                                    color = plain(walls, skin);
+                                } else {
+                                    float into = 1f / TornadoMath.max(0.12f, facing);
+                                    float sunInto = nx * lx + ny * ly;
+                                    boolean sunSide = sunInto > 0.02f && night < 0.95f;
+                                    float sunOut = 1f / TornadoMath.max(0.12f, sunInto);
+                                    color = skin(walls, light, id, skin, along, v / stretch, leaning ? NEVER : eaves / stretch, pixel * (0.6f + 0.4f / TornadoMath.max(0.15f, facing)), (dy * nx - dx * ny) * into, dz * into, sunSide, (ly * nx - lx * ny) * sunOut, lz * sunOut);
+                                    sunny = light.get(3 * id);
+                                    open = light.get(3 * id + 1);
+                                    int turned = (int) light.get(3 * id + 2);
+                                    float side = ((turned >> 8) - 128) / 127f;
+                                    leanX = -ny * side;
+                                    leanY = nx * side;
+                                    leanZ = ((turned & 255) - 128) / 127f;
+                                }
                                 float tone = blank ? 1f : 0.64f * (0.84f + 0.3f * plot) * (then && plan > 0 ? 0.85f : 1f);
                                 if (simple) { // rows of stone or lead
                                     float row = TornadoMath.floor(v / 0.34f);
@@ -1201,6 +1319,9 @@ final class City {
                         shine = night * day * (hash((int) (cx * 3f), (int) (cy * 3f)) > 0.93f ? 0.35f : 0.01f);
                     }
                     float sun = TornadoMath.max(0f, nx * lx + ny * ly + nz * lz);
+                    if (sun > 0f) {
+                        sun = sunny * TornadoMath.max(0f, sun + leanX * lx + leanY * ly + leanZ * lz) / TornadoMath.sqrt(1f + leanX * leanX + leanY * leanY + leanZ * leanZ);
+                    }
                     if (near > 0 && sun > 0f && night < 0.95f) {
                         float lift = 0.08f + 0.0008f * (way + t);
                         if (march(view, k0, high, ground, things, shapes, forms, photo, light, id, t0, x + nx * lift, y + ny * lift, z + nz * lift + 0.02f, lx, ly, lz, 0.05f, 900f) > 0f) {
@@ -1216,6 +1337,19 @@ final class City {
                     float gloom = mix(1f, 0.85f, smokeOf(built, now)); // little sun comes through the smoke
                     sun *= 1.35f * gloom * (1f - night);
                     float sky = (0.6f + 0.4f * nz) * dim * (nx * nx + ny * ny + nz * nz < 0.1f ? 1.5f : 1f);
+                    sky *= open * (1f + 0.35f * leanZ);
+                    float clear = mix(mix(9000f, 12000f, day), mix(2600f, 9000f, day), built);
+                    float haze = 1f - TornadoMath.exp(-(way + t) / clear);
+                    float found = bounce == 0 && near > 0 ? real * (1f - smooth(250f, 500f, t)) : 0f; // the light of the sky is looked for there, and comes later
+                    if (found > 0f) {
+                        float gives = found * (1f - haze) * (1f - mirror) * open * (1f + 0.35f * leanZ) * mix(1f, 0.30f, night);
+                        matteR = r * gives * mix(1f, 0.75f, night);
+                        matteG = g * gives * mix(1f, 0.90f, night);
+                        matteB = b * gives * mix(1f, 1.35f, night);
+                        sky *= 1f - found;
+                        float long1 = 1f / TornadoMath.sqrt(TornadoMath.max(1e-6f, nx * nx + ny * ny + nz * nz));
+                        faces = pack(nx * long1, ny * long1, nz * long1);
+                    }
                     r *= mix(0.40f * sky + 0.80f * sun, 0.36f * sky + 1.45f * sun, real);
                     g *= mix(0.39f * sky + 0.78f * sun, 0.41f * sky + 1.33f * sun, real);
                     b *= mix(0.41f * sky + 0.72f * sun, 0.52f * sky + 1.12f * sun, real);
@@ -1224,8 +1358,6 @@ final class City {
                     r = r * dusk * mix(1f, 0.75f, night) + r * lamp * 1.0f + shine;
                     g = g * dusk * mix(1f, 0.90f, night) + g * lamp * 0.62f + shine * 0.62f;
                     b = b * dusk * mix(1f, 1.35f, night) + b * lamp * 0.30f + shine * 0.27f;
-                    float clear = mix(mix(9000f, 12000f, day), mix(2600f, 9000f, day), built);
-                    float haze = 1f - TornadoMath.exp(-(way + t) / clear);
                     r = mix(r, hazeR, haze);
                     g = mix(g, hazeG, haze);
                     b = mix(b, hazeB, haze);
@@ -1265,6 +1397,9 @@ final class City {
                         float pr = shade(sheet, 0, SHEET_W, SHEET_H, u, v, 16);
                         float pg = shade(sheet, 0, SHEET_W, SHEET_H, u, v, 8);
                         float pb = shade(sheet, 0, SHEET_W, SHEET_H, u, v, 0);
+                        matteR *= 1f - painted;
+                        matteG *= 1f - painted;
+                        matteB *= 1f - painted;
                         allR = mix(allR, pr * pr, painted);
                         allG = mix(allG, pg * pg, painted);
                         allB = mix(allB, pb * pb, painted);
@@ -1276,12 +1411,335 @@ final class City {
                 allR = mix(allR, 1f, edge);
                 allG = mix(allG, 0.95f, edge);
                 allB = mix(allB, 0.85f, edge);
+                matteR *= 1f - edge;
+                matteG *= 1f - edge;
+                matteB *= 1f - edge;
                 first = edge > 0f ? -1f : first;
             }
             light.set(3 * id, allR);
             light.set(3 * id + 1, allG);
             light.set(3 * id + 2, allB);
             depth.set(id, first);
+            matte.set(4 * id, matteR);
+            matte.set(4 * id + 1, matteG);
+            matte.set(4 * id + 2, matteB);
+            matte.set(4 * id + 3, faces);
+        }
+    }
+
+    /** A direction in one number, never 0. */
+    static float pack(float x, float y, float z) {
+        return (int) (127.5f + 127f * x) * 65536f + (int) (127.5f + 127f * y) * 256f + (int) (127.5f + 127f * z);
+    }
+
+    static float unpack(float all, int shift) {
+        return ((((int) all) >> shift & 255) - 127f) / 127f;
+    }
+
+    /** The color of a wall in the middle, as light. @param c 0 red, 1 green, 2 blue */
+    static float middle(IntArray walls, int k, int c) {
+        return walls.get(k * FACTS + MIDDLE + c) / 65536f;
+    }
+
+    /** From where half of the numbers of the light are. @param last those of the last picture */
+    static int half(FloatArray view, boolean last) {
+        return NOTES + ((((int) view.get(FRAME)) & 1) == (last ? 1 : 0) ? 0 : GLOW * SQUARES);
+    }
+
+    /** Looks from each place in one direction, for the light that comes from there: from the sky, or from a house or the street that has the sun or not. Many pictures together know the light from everywhere, so what the last ones found is taken over to where the place is now. */
+    static void gather(KernelContext ctx, FloatArray view, FloatArray high, FloatArray ground, IntArray things, IntArray shapes, FloatArray forms, IntArray photo, IntArray walls, FloatArray depth, FloatArray matte, FloatArray glow) {
+        int turn = ctx.globalIdx;
+        int all = (int) view.get(WIDE);
+        int wide = all / 2;
+        int tall = (int) view.get(TALL) / 2;
+        int square = turn / 16; // rays beside each other are drawn together, as in draw
+        int id = (square / (wide / 4) * 4 + turn % 16 / 4) * wide + square % (wide / 4) * 4 + turn % 4;
+        if (turn < wide * tall) {
+            int frame = (int) view.get(FRAME);
+            int px = id % wide * 2 + (frame & 1);
+            int py = id / wide * 2 + ((frame >> 1) & 1);
+            int full = py * all + px;
+            float near = depth.get(full);
+            float faces = matte.get(4 * full + 3);
+            int to = half(view, false) + GLOW * id;
+            float r = 0f;
+            float g = 0f;
+            float b = 0f;
+            float many = 0f;
+            boolean turnOf = ((id % wide + id / wide + frame) & 1) == 0; // half of the places look, the others only remember
+            if (near > 0f && faces > 0f) {
+                float focal = view.get(12);
+                float sx = (px + 0.5f + view.get(14) - all / 2f) / focal;
+                float sy = (view.get(TALL) / 2f + view.get(13) - py - 0.5f - view.get(15)) / (focal * view.get(STRETCH));
+                float x = view.get(0) + (view.get(9) + sx * view.get(3) + sy * view.get(6)) / near;
+                float y = view.get(1) + (view.get(10) + sx * view.get(4) + sy * view.get(7)) / near;
+                float z = view.get(2) + (view.get(11) + sx * view.get(5) + sy * view.get(8)) / near;
+                float nx = unpack(faces, 16);
+                float ny = unpack(faces, 8);
+                float nz = unpack(faces, 0);
+                int lens = (int) view.get(WINDOW);
+                float rim = 1f;
+                if (lens == 1) {
+                    rim = view.get(27) - px;
+                } else if (lens == 2) {
+                    rim = TornadoMath.sqrt((px - view.get(27)) * (px - view.get(27)) + (py - view.get(28)) * (py - view.get(28))) - view.get(29);
+                }
+                int t0 = lens > 0 && rim < 0f ? OTHER : TIME;
+                float day = view.get(t0 + DAY);
+                float night = view.get(25);
+                int k = -1;
+                if (TornadoMath.abs(x) > HALF - 2f || TornadoMath.abs(y) > HALF - 2f) {
+                    for (int i = 0; i < 3; i++) {
+                        k = TornadoMath.abs(x - placeX(i)) < AROUND / 2f && TornadoMath.abs(y - placeY(i)) < AROUND / 2f ? i : k;
+                    }
+                }
+
+                float keepR = 0f;
+                float keepG = 0f;
+                float keepB = 0f;
+                // where this place was in the last picture
+                if (view.get(KEEP) > 0f) {
+                    float ax0 = view.get(0) + (view.get(9) + sx * view.get(3) + sy * view.get(6)) / near - view.get(BEFORE);
+                    float ay0 = view.get(1) + (view.get(10) + sx * view.get(4) + sy * view.get(7)) / near - view.get(BEFORE + 1);
+                    float az0 = view.get(2) + (view.get(11) + sx * view.get(5) + sy * view.get(8)) / near - view.get(BEFORE + 2);
+                    float ahead = ax0 * view.get(BEFORE + 9) + ay0 * view.get(BEFORE + 10) + az0 * view.get(BEFORE + 11);
+                    if (ahead > 0.05f) {
+                        int lastWide = (int) view.get(BEFORE + 14) / 2;
+                        int lastTall = (int) view.get(BEFORE + 15) / 2;
+                        float was = view.get(BEFORE + 12);
+                        float qx = 0.5f * (view.get(BEFORE + 14) / 2f + was * (ax0 * view.get(BEFORE + 3) + ay0 * view.get(BEFORE + 4) + az0 * view.get(BEFORE + 5)) / ahead) - 0.5f;
+                        float qy = 0.5f * (view.get(BEFORE + 15) / 2f + view.get(BEFORE + 13) - was * view.get(BEFORE + 16) * (ax0 * view.get(BEFORE + 6) + ay0 * view.get(BEFORE + 7) + az0 * view.get(BEFORE + 8)) / ahead) - 0.5f;
+                        int ix = (int) TornadoMath.floor(qx);
+                        int iy = (int) TornadoMath.floor(qy);
+                        int from = half(view, true);
+                        float sum = 0f;
+                        float oldR = 0f;
+                        float oldG = 0f;
+                        float oldB = 0f;
+                        float oldMany = 0f;
+                        for (int i = 0; i < 4; i++) {
+                            int ax = ix + (i & 1);
+                            int ay = iy + (i >> 1);
+                            if (ax >= 0 && ay >= 0 && ax < lastWide && ay < lastTall) {
+                                int at = from + GLOW * (ay * lastWide + ax);
+                                float same = (1f - TornadoMath.abs(qx - ax)) * (1f - TornadoMath.abs(qy - ay)) + 0.002f;
+                                float other = glow.get(at + 5);
+                                float turned = other > 0f ? unpack(other, 16) * nx + unpack(other, 8) * ny + unpack(other, 0) * nz : 0f;
+                                if (glow.get(at + 3) > 0f && turned > 0.8f && TornadoMath.abs(glow.get(at + 4) * ahead - 1f) < 0.10f) {
+                                    sum += same;
+                                    oldR += same * glow.get(at);
+                                    oldG += same * glow.get(at + 1);
+                                    oldB += same * glow.get(at + 2);
+                                    oldMany += same * glow.get(at + 3);
+                                }
+                            }
+                        }
+                        if (sum > 0.01f) {
+                            many = oldMany / sum;
+                            keepR = oldR / sum;
+                            keepG = oldG / sum;
+                            keepB = oldB / sum;
+                        }
+                    }
+                }
+                if (turnOf || many < 4f) {
+                    // a direction, more often straight ahead of the surface than along it
+                    float turnA = 6.2832f * part(hash(px + 331 * (frame & 63), py + 17) + 0.618034f * frame);
+                    float up = 1.98f * part(hash(px + 7919, py + 293 * (frame & 63)) + 0.754878f * frame) - 0.99f;
+                    float round = TornadoMath.sqrt(1f - up * up);
+                    float dx = nx + round * TornadoMath.cos(turnA);
+                    float dy = ny + round * TornadoMath.sin(turnA);
+                    float dz = nz + up;
+                    float one = 1f / TornadoMath.sqrt(TornadoMath.max(1e-6f, dx * dx + dy * dy + dz * dz));
+                    dx *= one;
+                    dy *= one;
+                    dz *= one;
+                    float lift = 0.10f + 0.001f / near;
+                    float t = march(view, k, high, ground, things, shapes, forms, photo, glow, id, t0, x + nx * lift, y + ny * lift, z + nz * lift, dx, dy, dz, 0.03f, 80f);
+                    float smoke = 1f - day;
+                    float skyR = mix(0.44f, 0.40f, smoke);
+                    float skyG = mix(0.50f, 0.40f, smoke);
+                    float skyB = mix(0.64f, 0.42f, smoke);
+                    if (t <= 0f) { // brighter around the sun and above the houses
+                        float toward = TornadoMath.max(0f, dx * view.get(22) + dy * view.get(23) + dz * view.get(24));
+                        float bright = dz < -0.02f ? 0.45f : 1.15f + 0.5f * toward * toward * toward;
+                        r = skyR * bright;
+                        g = skyG * bright;
+                        b = skyB * bright;
+                    } else {
+                        int met = (int) glow.get(3 * id);
+                        int wall = (int) glow.get(3 * id + 1);
+                        x += nx * lift + t * dx;
+                        y += ny * lift + t * dy;
+                        z += nz * lift + t * dz;
+                        float hx = 0f;
+                        float hy = 0f;
+                        float hz = 1f;
+                        float cr = 0.20f;
+                        float cg = 0.19f;
+                        float cb = 0.17f;
+                        if (met == -2) {
+                            cr = 0.10f;
+                            cg = 0.13f;
+                            cb = 0.05f;
+                        } else if (met >= 0 && wall < 0) {
+                            cr = 0.13f;
+                            cg = 0.13f;
+                            cb = 0.13f;
+                        } else if (met >= 0) {
+                            int layer = met % SETS;
+                            int r0 = met / SETS * ROOF;
+                            float plot = (((int) forms.get(r0 + 10)) & 63) / 64f;
+                            int skin = layer > 2 && layer < LAYERS ? oldWall(layer - 3, forms.get(r0 + 8), plot) : TornadoMath.max(0, (int) forms.get(r0 + 9) - 1);
+                            cr = 0.62f * middle(walls, skin, 0);
+                            cg = 0.62f * middle(walls, skin, 1);
+                            cb = 0.62f * middle(walls, skin, 2);
+                            int w = shapes.get(2) + wall * WALL;
+                            float bx = forms.get(w + 2) - forms.get(w);
+                            float by = forms.get(w + 3) - forms.get(w + 1);
+                            one = 1f / TornadoMath.sqrt(TornadoMath.max(1e-6f, bx * bx + by * by));
+                            hx = -by * one;
+                            hy = -bx * one;
+                            hz = 0f;
+                            if (hx * dx + hy * dy > 0f) {
+                                hx = -hx;
+                                hy = -hy;
+                            }
+                        }
+                        float sun = TornadoMath.max(0f, hx * view.get(22) + hy * view.get(23) + hz * view.get(24)) * (1f - night);
+                        if (sun > 0.01f && march(view, k, high, ground, things, shapes, forms, photo, glow, id, t0, x + hx * 0.12f, y + hy * 0.12f, z + hz * 0.12f + 0.02f, view.get(22), view.get(23), view.get(24), 0.05f, 200f) > 0f) {
+                            sun = 0f;
+                        }
+                        sun *= mix(1.15f, 1.35f, day);
+                        r = cr * (0.75f * skyR + 1.45f * sun); // what comes there after more than one house is a guess
+                        g = cg * (0.75f * skyG + 1.33f * sun);
+                        b = cb * (0.75f * skyB + 1.12f * sun);
+                    }
+                    many = TornadoMath.min(view.get(KEEP), many) + 1f;
+                    float part = 1f / many;
+                    r = mix(keepR, r, part);
+                    g = mix(keepG, g, part);
+                    b = mix(keepB, b, part);
+                } else {
+                    r = keepR;
+                    g = keepG;
+                    b = keepB;
+                }
+            }
+            glow.set(to, r);
+            glow.set(to + 1, g);
+            glow.set(to + 2, b);
+            glow.set(to + 3, many);
+            glow.set(to + 4, near);
+            glow.set(to + 5, faces);
+        }
+    }
+
+    /** Takes the mean with places beside that lie on the same surface, so that the light is calm. @param from where to read: 0 from the glow, 1 from soft @param step pixels to the next place */
+    static void soften(KernelContext ctx, FloatArray view, FloatArray glow, FloatArray soft, int from, int step) {
+        int id = ctx.globalIdx;
+        int wide = (int) view.get(WIDE) / 2;
+        int tall = (int) view.get(TALL) / 2;
+        if (id < wide * tall) {
+            int guide = half(view, false);
+            float near = glow.get(guide + GLOW * id + 4);
+            float faces = glow.get(guide + GLOW * id + 5);
+            int half = 3 * SQUARES;
+            int to = (from == 0 ? 0 : from == 1 ? half : 0) + 3 * id;
+            float r = 0f;
+            float g = 0f;
+            float b = 0f;
+            float sum = 0f;
+            if (faces > 0f) {
+                float nx = unpack(faces, 16);
+                float ny = unpack(faces, 8);
+                float nz = unpack(faces, 0);
+                int x = id % wide;
+                int y = id / wide;
+                // how much one over the distance changes from pixel to pixel on this surface: on a plane, always the same
+                float ax = slope(glow, guide, id, 1, x > 0, x < wide - 1, near);
+                float ay = slope(glow, guide, id, wide, y > 0, y < tall - 1, near);
+                for (int j = -2; j <= 2; j++) {
+                    for (int i = -2; i <= 2; i++) {
+                        int cx = x + i * step;
+                        int cy = y + j * step;
+                        if (cx >= 0 && cy >= 0 && cx < wide && cy < tall) {
+                            int at = cy * wide + cx;
+                            float other = glow.get(guide + GLOW * at + 5);
+                            if (other > 0f && unpack(other, 16) * nx + unpack(other, 8) * ny + unpack(other, 0) * nz > 0.9f) {
+                                float off = TornadoMath.abs(glow.get(guide + GLOW * at + 4) - near - i * step * ax - j * step * ay) / near;
+                                float w = TornadoMath.exp(-0.35f * (i * i + j * j) - off * 45f);
+                                int read = from == 0 ? guide + GLOW * at : (from == 1 ? 0 : half) + 3 * at;
+                                r += w * (from == 0 ? glow.get(read) : soft.get(read));
+                                g += w * (from == 0 ? glow.get(read + 1) : soft.get(read + 1));
+                                b += w * (from == 0 ? glow.get(read + 2) : soft.get(read + 2));
+                                sum += w;
+                            }
+                        }
+                    }
+                }
+                sum = TornadoMath.max(sum, 1e-6f);
+            }
+            soft.set(to, sum > 0f ? r / sum : 0f);
+            soft.set(to + 1, sum > 0f ? g / sum : 0f);
+            soft.set(to + 2, sum > 0f ? b / sum : 0f);
+        }
+    }
+
+    /** The smaller one of the steps to both sides, because the other one may go over an edge. */
+    static float slope(FloatArray glow, int guide, int id, int beside, boolean before, boolean after, float near) {
+        float a = before ? near - glow.get(guide + GLOW * (id - beside) + 4) : 1e9f;
+        float b = after ? glow.get(guide + GLOW * (id + beside) + 4) - near : 1e9f;
+        return TornadoMath.abs(a) < TornadoMath.abs(b) ? a : b;
+    }
+
+    /** Gives each pixel the light of the squares around it that lie on the same surface. */
+    static void shine(KernelContext ctx, FloatArray view, FloatArray light, FloatArray depth, FloatArray matte, FloatArray glow, FloatArray soft) {
+        int id = ctx.globalIdx;
+        int all = (int) view.get(WIDE);
+        int wide = all / 2;
+        int tall = (int) view.get(TALL) / 2;
+        if (id < all * (int) view.get(TALL)) {
+            float faces = matte.get(4 * id + 3);
+            if (faces > 0f && depth.get(id) > 0f) {
+                float near = depth.get(id);
+                int guide = half(view, false);
+                int frame = (int) view.get(FRAME);
+                float qx = (id % all - (frame & 1)) / 2f;
+                float qy = (id / all - ((frame >> 1) & 1)) / 2f;
+                int ix = (int) TornadoMath.floor(qx);
+                int iy = (int) TornadoMath.floor(qy);
+                float nx = unpack(faces, 16);
+                float ny = unpack(faces, 8);
+                float nz = unpack(faces, 0);
+                float r = 0f;
+                float g = 0f;
+                float b = 0f;
+                float sum = 0f;
+                for (int i = 0; i < 4; i++) {
+                    int ax = TornadoMath.max(0, TornadoMath.min(wide - 1, ix + (i & 1)));
+                    int ay = TornadoMath.max(0, TornadoMath.min(tall - 1, iy + (i >> 1)));
+                    int at = ay * wide + ax;
+                    float other = glow.get(guide + GLOW * at + 5);
+                    if (other > 0f) {
+                        float turned = TornadoMath.max(0f, unpack(other, 16) * nx + unpack(other, 8) * ny + unpack(other, 0) * nz);
+                        float w = (0.05f + (1f - clamp(TornadoMath.abs(qx - ax))) * (1f - clamp(TornadoMath.abs(qy - ay)))) * TornadoMath.exp(-20f * TornadoMath.abs(glow.get(guide + GLOW * at + 4) / near - 1f)) * (0.002f + turned * turned * turned * turned);
+                        r += w * soft.get(3 * at);
+                        g += w * soft.get(3 * at + 1);
+                        b += w * soft.get(3 * at + 2);
+                        sum += w;
+                    }
+                }
+                if (sum <= 1e-7f) { // nothing beside it lies on the same surface
+                    r = 0.25f;
+                    g = 0.27f;
+                    b = 0.31f;
+                    sum = 1f;
+                }
+                light.set(3 * id, light.get(3 * id) + matte.get(4 * id) * r / sum);
+                light.set(3 * id + 1, light.get(3 * id + 1) + matte.get(4 * id + 1) * g / sum);
+                light.set(3 * id + 2, light.get(3 * id + 2) + matte.get(4 * id + 2) * b / sum);
+            }
         }
     }
 
@@ -1295,29 +1753,29 @@ final class City {
     }
 
     /** Straight edges would look like stairs while the camera moves. This finds how far a step of such a stair goes, after FXAA by Timothy Lottes. @return how much of the pixel beside it to take: for the one to the right, less than 0 for the left, and for the ones below and above plus or minus one more */
-    static float stair(FloatArray light, int id) {
+    static float stair(FloatArray light, int id, int wide, int tall) {
         float m = bright(light, id);
-        float n = bright(light, id - WIDTH);
-        float s = bright(light, id + WIDTH);
+        float n = bright(light, id - wide);
+        float s = bright(light, id + wide);
         float w = bright(light, id - 1);
         float e = bright(light, id + 1);
         float most = TornadoMath.max(m, TornadoMath.max(TornadoMath.max(n, s), TornadoMath.max(w, e)));
         float range = most - TornadoMath.min(m, TornadoMath.min(TornadoMath.min(n, s), TornadoMath.min(w, e)));
         float is = 0f;
         if (range > TornadoMath.max(0.04f, 0.12f * most)) {
-            float nw = bright(light, id - WIDTH - 1);
-            float ne = bright(light, id - WIDTH + 1);
-            float sw = bright(light, id + WIDTH - 1);
-            float se = bright(light, id + WIDTH + 1);
+            float nw = bright(light, id - wide - 1);
+            float ne = bright(light, id - wide + 1);
+            float sw = bright(light, id + wide - 1);
+            float se = bright(light, id + wide + 1);
             boolean flat = 2f * TornadoMath.abs(n + s - 2f * m) + TornadoMath.abs(ne + se - 2f * e) + TornadoMath.abs(nw + sw - 2f * w) >= 2f * TornadoMath.abs(w + e - 2f * m) + TornadoMath.abs(nw + ne - 2f * n) + TornadoMath.abs(sw + se - 2f * s);
             float one = flat ? n : w;
             float two = flat ? s : e;
             boolean first = TornadoMath.abs(one - m) >= TornadoMath.abs(two - m);
-            int across = (flat ? WIDTH : 1) * (first ? -1 : 1);
-            int along = flat ? 1 : WIDTH;
+            int across = (flat ? wide : 1) * (first ? -1 : 1);
+            int along = flat ? 1 : wide;
             float half = 0.5f * (m + (first ? one : two));
             float enough = 0.25f * TornadoMath.max(TornadoMath.abs(one - m), TornadoMath.abs(two - m));
-            int last = WIDTH * HEIGHT - WIDTH - 1;
+            int last = wide * tall - wide - 1;
             float ends = 0f;
             float best = 99f;
             float all = 0f;
@@ -1327,7 +1785,7 @@ final class City {
                 for (int i = 1; i <= 12 && TornadoMath.abs(end) < enough; i++) {
                     int at = id + way * i * along;
                     far = i;
-                    end = at > WIDTH && at < last ? 0.5f * (bright(light, at) + bright(light, at + across)) - half : 1f;
+                    end = at > wide && at < last ? 0.5f * (bright(light, at) + bright(light, at + across)) - half : 1f;
                 }
                 all += far;
                 if (far < best) {
@@ -1344,41 +1802,43 @@ final class City {
         return is;
     }
 
-    static float shown(float light) {
-        float v = 1.22f * light;
+    static float shown(float light, float expose) {
+        float v = 1.22f * light * expose;
         float is = v < 0.6f ? v : 0.6f + 0.4f * (1f - TornadoMath.exp(-(v - 0.6f) / 0.4f)); // very bright things keep a little detail
         return TornadoMath.sqrt(clamp(is));
     }
 
     static void develop(KernelContext ctx, FloatArray view, FloatArray light, FloatArray depth, FloatArray sum, IntArray picture) {
         int id = ctx.globalIdx;
-        if (id < WIDTH * HEIGHT) {
-            int x = id % WIDTH;
-            int y = id / WIDTH;
+        int wide = (int) view.get(WIDE);
+        int tall = (int) view.get(TALL);
+        if (id < wide * tall) {
+            int x = id % wide;
+            int y = id / wide;
             float line = 0f;
             float d = depth.get(id);
-            if (x > 0 && y > 0 && x < WIDTH - 1 && y < HEIGHT - 1) {
+            if (x > 0 && y > 0 && x < wide - 1 && y < tall - 1) {
                 float a = depth.get(id - 1);
                 float b = depth.get(id + 1);
-                float c = depth.get(id - WIDTH);
-                float e = depth.get(id + WIDTH);
+                float c = depth.get(id - wide);
+                float e = depth.get(id + wide);
                 if (TornadoMath.min(d, TornadoMath.min(TornadoMath.min(a, b), TornadoMath.min(c, e))) >= 0f) {
                     float bend = TornadoMath.max(TornadoMath.abs(a + b - 2f * d), TornadoMath.abs(c + e - 2f * d));
                     line = clamp((bend / TornadoMath.max(d, 1e-5f) - 0.006f) * 90f) * mix(0.60f, 0.22f, view.get(TIME + DAY)) * (1f - view.get(17)) * (1f - 0.85f * view.get(30));
                 }
             }
             float many = view.get(16);
-            float beside = many < 2f && x > 1 && y > 1 && x < WIDTH - 2 && y < HEIGHT - 2 ? stair(light, id) : 0f;
-            int other = id + (TornadoMath.abs(beside) >= 1f ? (beside > 0f ? WIDTH : -WIDTH) : (beside > 0f ? 1 : -1));
+            float beside = many < 2f && x > 1 && y > 1 && x < wide - 2 && y < tall - 2 ? stair(light, id, wide, tall) : 0f;
+            int other = id + (TornadoMath.abs(beside) >= 1f ? (beside > 0f ? wide : -wide) : (beside > 0f ? 1 : -1));
             beside = TornadoMath.abs(beside) >= 1f ? TornadoMath.abs(beside) - 1f : TornadoMath.abs(beside);
-            float edge = 1f - 0.24f * TornadoMath.pow((x - WIDTH / 2f) * (x - WIDTH / 2f) / (WIDTH * WIDTH / 4f) * 0.6f + (y - HEIGHT / 2f) * (y - HEIGHT / 2f) / (HEIGHT * HEIGHT / 4f) * 0.4f, 1.5f);
+            float edge = 1f - 0.24f * TornadoMath.pow((x - wide / 2f) * (x - wide / 2f) / (wide * wide / 4f) * 0.6f + (y - tall / 2f) * (y - tall / 2f) / (tall * tall / 4f) * 0.4f, 1.5f);
             int color = 0xff000000;
             for (int k = 0; k < 3; k++) {
                 float v = TornadoMath.min(4f, light.get(3 * id + k));
                 if (beside > 0f) {
                     v = mix(v, TornadoMath.min(4f, light.get(3 * other + k)), beside);
-                } else if (x > 0 && y > 0 && x < WIDTH - 1 && y < HEIGHT - 1) { // a little sharper
-                    float mean = 0.25f * (light.get(3 * id - 3 + k) + light.get(3 * id + 3 + k) + light.get(3 * (id - WIDTH) + k) + light.get(3 * (id + WIDTH) + k));
+                } else if (x > 0 && y > 0 && x < wide - 1 && y < tall - 1) { // a little sharper
+                    float mean = 0.25f * (light.get(3 * id - 3 + k) + light.get(3 * id + 3 + k) + light.get(3 * (id - wide) + k) + light.get(3 * (id + wide) + k));
                     v = TornadoMath.max(0f, v + TornadoMath.max(-0.12f * v, TornadoMath.min(0.12f * v, 0.3f * (v - mean))));
                 }
                 v = v * (1f - line);
@@ -1386,9 +1846,9 @@ final class City {
                 v = (before * many + v) / (many + 1f);
                 sum.set(3 * id + k, v);
             }
-            float first = shown(sum.get(3 * id) * edge);
-            float second = shown(sum.get(3 * id + 1) * edge);
-            float third = shown(sum.get(3 * id + 2) * edge);
+            float first = shown(sum.get(3 * id) * edge, view.get(EXPOSE));
+            float second = shown(sum.get(3 * id + 1) * edge, view.get(EXPOSE));
+            float third = shown(sum.get(3 * id + 2) * edge, view.get(EXPOSE));
             float gray = 0.25f * first + 0.5f * second + 0.25f * third;
             float most = TornadoMath.max(first, TornadoMath.max(second, third));
             float full = (most - TornadoMath.min(first, TornadoMath.min(second, third))) / TornadoMath.max(0.02f, most);

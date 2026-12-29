@@ -43,7 +43,7 @@ const inside = e => [(e.clientX - across(0)) / (WIDTH * scale), (e.clientY - dow
 function blend() {
   const old = $('before')
   old.classList.remove('gone')
-  old.getContext('2d').drawImage(picture, 0, 0)
+  old.getContext('2d').drawImage(picture, 0, 0, WIDTH, HEIGHT)
   old.style.opacity = 1
   old.offsetWidth // the browser has to see it before it fades
   old.classList.add('gone')
@@ -56,13 +56,16 @@ function tick() {
     wide = clientWidth; high = clientHeight
     scale = Math.max(wide / WIDTH, high / HEIGHT)
     picture.style.width = $('before').style.width = WIDTH * scale + 'px'
+    picture.style.height = $('before').style.height = HEIGHT * scale + 'px'
   }
   const next = arrived.shift()
   if (!next) return
   asked--; waits = 0
   if (state && next.state.cuts !== state.cuts) blend()
   ask()
-  pen.putImageData(new ImageData(new Uint8ClampedArray(next.bytes), WIDTH, HEIGHT), 0, 0)
+  const size = next.state.wide, tall = next.bytes.byteLength / 4 / size // while the camera moves, Java makes them smaller to be in time
+  if (picture.width !== size) { picture.width = size; picture.height = tall }
+  pen.putImageData(new ImageData(new Uint8ClampedArray(next.bytes), size, tall), 0, 0)
   $('loading').hidden = true
   state = next.state
   tell()
@@ -135,8 +138,23 @@ function tell() {
   show('wheel', street && matchMedia('(pointer: coarse)').matches)
   show('real', street)
   photo(street)
-  names(); stops(); card(); narrate(); little()
-  set('gpu', `Drawn by Java on ${state.gpu.split(',')[0]}`)
+  names(); stops(); pane(); narrate(); mix(); little()
+  speed()
+}
+
+let shownAt = [], lately = 0
+/** What the graphics card does, twice a second. */
+function speed() {
+  const now = performance.now()
+  shownAt.push(now)
+  if (now - lately < 500) return
+  lately = now
+  $('pane').style.maxHeight = `${Math.max(160, document.querySelector('footer').getBoundingClientRect().top - $('pane').offsetTop - 14)}px`
+  shownAt = shownAt.filter(t => now - t < 2000)
+  const [name, backend] = state.gpu.split(', ')
+  set('gpu', `Live from Java, on ${name}`)
+  set('backend', { METAL: 'Metal', OPENCL: 'OpenCL', PTX: 'CUDA' }[backend] ?? backend ?? '')
+  set('speed', shownAt.length > 4 && now - shownAt[0] > 900 ? `${Math.round((shownAt.length - 1) / (now - shownAt[0]) * 1000)} pictures a second` : '')
 }
 
 function place(node, l) { node.style.transform = `translate(${across(l.u)}px, ${down(l.v)}px)` }
@@ -164,18 +182,83 @@ const stops = () => {
   })
   for (const n of $('stops').children) n.classList.toggle('on', n.dataset.key === state.chapter)
 }
-let read = null
-function card() {
-  const p = state.mode === 'film' ? null : part(state.chapter)
-  if ((p?.id ?? null) === read) return
-  read = p?.id ?? null
-  $('card').hidden = !p
-  if (!p) return
-  $('card').querySelector('h2').textContent = p.name
-  $('card').querySelector('p').textContent = p.text
-  const a = $('card').querySelector('a')
-  a.hidden = !p.link
-  a.href = `https://en.wikipedia.org/wiki/${encodeURIComponent(p.link ?? '')}`
+let read = null, off = null, about = { places: {}, passing: [], walls: [] }
+fetch('about.json').then(r => r.ok ? r.json() : about).then(all => { about = all }).catch(() => {})
+const el = (tag, text, more) => Object.assign(document.createElement(tag), text ? { textContent: text } : {}, more)
+const link = (text, href) => el('a', text, { href, target: '_blank', rel: 'noopener' })
+const wiki = p => p.link ? [['More on Wikipedia', `https://en.wikipedia.org/wiki/${encodeURIComponent(p.link)}`]] : []
+/** How far a point is from an outline in meters, and the nearest point there. */
+function reach(outline, x, y) {
+  let best = { far: Infinity }
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length], dx = bx - ax, dy = by - ay
+    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), px = ax + f * dx, py = ay + f * dy
+    const far = Math.hypot(px - x, py - y)
+    if (far < best.far) best = { far, x: px, y: py }
+  })
+  return best
+}
+/** The building that the visitor drives past, if we can tell something about it and it stands already. */
+function beside() {
+  let best = null, least = 45
+  for (const p of about.passing) {
+    if (p.year ? state.year < p.year : state.time < 4.95) continue
+    const near = reach(p.outline, state.x, state.y)
+    if (near.far > 60) continue
+    const off = turned(Math.atan2(near.x - state.x, near.y - state.y) * 180 / Math.PI, state.yaw)
+    const cost = near.far + (off > 100 ? 25 : off * 0.12) - (p.id === read ? 14 : 0) // the same one stays a little longer
+    if (cost < least) { least = cost; best = p }
+  }
+  return best
+}
+/** The pane to the left tells more about the place of the story, or about the building beside the street. */
+function pane() {
+  const film = state.mode === 'film', p = part(state.chapter), more = p && about.places[p.id]
+  const what = p && (more || !film) ? { id: p.id + film, name: p.name, story: film ? '' : p.text, ...more, links: [...wiki(p), ...more?.links ?? []] } : state.mode === 'street' ? beside() : null
+  if (off && off !== what?.id) off = null
+  $('pane').hidden = !what || off === what.id || $('info').ariaPressed !== 'true' || !$('start').hidden
+  if ((what?.id ?? null) === read) return
+  read = what?.id ?? null
+  if (!what) return
+  $('pane').scrollTop = 0
+  $('pane').querySelector('h2').textContent = what.name
+  for (const [id, text] of [['when', what.when], ['story', what.story], ['extra', what.text]]) { $(id).textContent = text ?? ''; $(id).hidden = !text }
+  $('pane').querySelector('dl').replaceChildren(...(what.facts ?? []).flatMap(([k, v]) => [el('dt', k), el('dd', v)]))
+  const pictures = (what.photos ?? []).map(f => {
+    const box = el('figure'), a = link('', f.page), words = el('figcaption', `${f.title}. By ${f.by}, `)
+    a.append(el('img', '', { src: `about/${f.file}`, width: f.wide, height: f.high, alt: f.title, onerror: () => box.remove() }))
+    words.append(f.terms ? link(f.license, f.terms) : f.license)
+    box.append(a, words)
+    return box
+  })
+  $('first').replaceChildren(...pictures.slice(0, 1))
+  $('pictures').replaceChildren(...pictures.slice(1))
+  $('links').replaceChildren(...what.links.map(([text, href]) => { const row = el('li'); row.append(link(text, href)); return row }))
+}
+
+// ---- credits: made from the same lists that the page uses, so none can be forgotten
+async function credits() {
+  const { sections } = await fetch('credits.json').then(r => r.json())
+  const table = rows => {
+    const t = el('table')
+    for (const [name, href, by, license, terms] of rows) {
+      const tr = el('tr'), cells = [el('th', '', { scope: 'row' }), el('td', by), el('td')]
+      cells[0].append(href ? link(name, href) : name); cells[2].append(terms ? link(license, terms) : license)
+      tr.append(...cells); t.append(tr)
+    }
+    return t
+  }
+  const seen = new Map()
+  for (const p of [...Object.values(about.places), ...about.passing]) for (const f of p.photos) seen.set(f.file, f)
+  const row = f => [f.title, f.page, f.by, f.license, f.terms]
+  $('credits').querySelector('div').replaceChildren(
+    ...sections.flatMap(s => [el('h3', s.title), table(s.rows)]),
+    el('h3', `Photos behind the ${about.walls.length} rebuilt walls`), el('p', 'An image network changed them. Walls made from CC BY-SA photos have the same license as their photo.'), table(about.walls.map(row)),
+    el('h3', `Pictures in the pane (${seen.size})`), el('p', 'Made smaller.'), table([...seen.values()].map(row)),
+    el('h3', `Street photos (${photos.length})`), table(photos.map(p => [`${p.title}, ${p.year}`, p.page, p.by, p.license, p.terms])))
+  $('more').close()
+  if (!$('credits').open) $('credits').showModal()
+  $('credits').scrollTop = 0
 }
 
 // ---- the narrator. Her lines were recorded before, and browsers let her speak after a first click
@@ -211,6 +294,56 @@ function narrate() {
     if (narrator.paused && !narrator.ended) narrator.play().catch(() => {})
   }
 }
+
+// ---- the music. Each instrument is a file of its own, all play together, and the year decides which ones are heard
+const LOOP = 102.4, EXTRA = 0.5 // seconds: how long the piece is, and what each file has more on both sides
+const MIX = { //  1650 1809 1850 1889 1955 2002 2020 today
+  strings: [0.8, 0.7, 0.5, 0.7, 0.9, 0.8, 0.8, 0.8],
+  cellos: [0.6, 0.6, 1.0, 0.8, 0.8, 0.6, 0.5, 0.5],
+  harp: [1.0, 0.9, 0.2, 0.0, 0.0, 0.0, 0.2, 0.3],
+  piano: [0.0, 0.4, 0.8, 1.0, 1.0, 0.7, 0.5, 0.5],
+  mill: [0.0, 0.4, 1.0, 0.8, 0.3, 0.0, 0.0, 0.0],
+  glass: [0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 1.0, 1.0],
+}
+const QUIET = { strings: 0.6, cellos: 1, harp: 0, piano: 0.3, mill: 0, glass: 0 }
+const SAD = ['peterloo', 'blitz', 'ruins', 'bomb']
+const tones = {}
+let air = null, sounds = null
+const musical = () => $('music').ariaPressed === 'true'
+async function tune() { // after the first click: before that, browsers let nothing sound
+  if (air || !musical()) return
+  air = new AudioContext({ sampleRate: 32000 })
+  sounds = new GainNode(air, { gain: 0 })
+  sounds.connect(air.destination)
+  try {
+    const all = await Promise.all(Object.keys(MIX).map(async name => {
+      const file = await fetch(`music/${name}.mp3`)
+      if (!file.ok) throw new Error(`No music: ${file.status}`)
+      return [name, await air.decodeAudioData(await file.arrayBuffer())]
+    }))
+    const start = air.currentTime + 0.1
+    for (const [name, buffer] of all) {
+      const source = new AudioBufferSourceNode(air, { buffer, loop: true, loopStart: EXTRA, loopEnd: EXTRA + LOOP })
+      tones[name] = new GainNode(air, { gain: 0 })
+      source.connect(tones[name]).connect(sounds)
+      source.start(start, EXTRA)
+    }
+  } catch (problem) { console.warn(problem) } // the city also works without
+}
+function fade(node, to, seconds) {
+  if (node.to === to) return
+  node.to = to
+  node.gain.setTargetAtTime(to, air.currentTime, seconds / 3)
+}
+function mix() {
+  if (!air) return
+  const on = musical() && !document.hidden && (state.mode !== 'film' || state.playing)
+  fade(sounds, on ? (talks() ? 0.09 : 0.24) : 0, on ? (talks() ? 0.6 : 2.5) : 0.6) // the narrator is always louder
+  const sad = state.mode === 'film' && SAD.includes(state.chapter)
+  const i = Math.min(6, Math.floor(state.time)), f = state.time - i
+  for (const name in tones) fade(tones[name], sad ? QUIET[name] : Math.round(20 * (MIX[name][i] * (1 - f) + MIX[name][i + 1] * f)) / 20, 4)
+}
+document.addEventListener('visibilitychange', () => { if (state) mix() })
 
 // ---- photos of the real streets
 let photos = [], shown = null, open = null
@@ -281,7 +414,7 @@ $('little').onclick = e => {
 }
 
 // ---- what the visitor does
-const begun = () => { $('start').hidden = true }
+const begun = () => { $('start').hidden = true; tune() }
 const film = () => { begun(); if (state?.mode === 'film') wish.play = !state.playing; else { wish.go = 'film'; wish.play = true } }
 $('play').onclick = film
 $('begin').onclick = film
@@ -314,7 +447,15 @@ $('stories').onchange = e => { begun(); if (e.target.value) wish.go = e.target.v
 $('night').onclick = () => { begun(); wish.night = state?.night > 0.5 ? 0 : 1 }
 $('names').onclick = () => { wish.names = !state?.names }
 $('voice').onclick = () => { const on = !loud(); $('voice').ariaPressed = on; $('voice').textContent = on ? 'Voice on' : 'Voice off' }
-$('close').onclick = () => { narrator.pause(); wish.turn = [0, 0]; wish.go = state.mode === 'street' ? 'street' : 'up' }
+$('music').onclick = () => { const on = !musical(); $('music').ariaPressed = on; $('music').textContent = on ? 'Music on' : 'Music off'; tune(); if (state) mix() }
+$('close').onclick = () => {
+  off = read
+  $('pane').hidden = true
+  if (state.mode === 'film' || !part(state.chapter)) return
+  narrator.pause(); wish.turn = [0, 0]; wish.go = state.mode === 'street' ? 'street' : 'up' // the story ends
+}
+$('info').onclick = () => { const on = $('info').ariaPressed !== 'true'; $('info').ariaPressed = on; $('info').textContent = on ? 'Info on' : 'Info off'; off = null; if (state) pane() }
+$('thanks').onclick = $('sources').onclick = () => credits().catch(problem => console.warn(problem))
 $('about').onclick = () => { $('more').showModal(); $('more').scrollTop = 0 }
 
 // the same place in Google Street View. The numbers turn meters into degrees, and are good to half a meter here

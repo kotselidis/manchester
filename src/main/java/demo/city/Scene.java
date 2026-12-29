@@ -3,6 +3,7 @@ package demo.city;
 /** All that makes a picture. @param paint how much of it is the painting of 1852 @param night from day to night @param other the time in the window @param window 0 none, 1 all to the right of x, 2 a circle around x, y, in parts of the width and height */
 record Scene(Look look, double time, double paint, double night, double other, int window, double x, double y) {
 
+    private static final double SUN = 0.012; // half as wide as it looks from here, a little more than it is
     private static final double RADIUS = 0.36; // of the circle, in parts of the height
 
     static Scene of(Look look, double time) {
@@ -17,6 +18,12 @@ record Scene(Look look, double time, double paint, double night, double other, i
     /** @return the numbers that City wants. @param floor the eye stays above it */
     float[] view(double floor, int pictures) {
         double[] eye = look.eye(), axes = look.axes(), sun = {-0.62, -0.55, 0.60};
+        if (pictures > 0) { // the sun is not a point, so shadows get softer the farther they fall
+            double a = 2 * Math.PI * part(pictures, 5), r = SUN * Math.sqrt(part(pictures, 7));
+            sun[0] += r * Math.cos(a) * 0.66;
+            sun[1] -= r * Math.cos(a) * 0.75;
+            sun[2] += r * Math.sin(a);
+        }
         double s = 1 / Math.sqrt(sun[0] * sun[0] + sun[1] * sun[1] + sun[2] * sun[2]), w = Math.toRadians(Look.YAW);
         var view = new float[City.VIEW];
         put(view, 0, eye[0], eye[1], Math.max(eye[2], floor));
