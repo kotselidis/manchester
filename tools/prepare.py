@@ -266,12 +266,14 @@ def year_of(text):
     return years[0] if years else None
 
 
+TO = Transformer.from_crs(4326, 27700, always_xy=True)
+
+
 def outlines(shape):
-    to = Transformer.from_crs(4326, 27700, always_xy=True)
     rings = [(shape['geometry'], True)] if 'geometry' in shape else [(m['geometry'], m['role'] != 'inner') for m in shape.get('members', []) if 'geometry' in m]
     out = []
     for g, outer in rings:
-        x, y = to.transform([p['lon'] for p in g], [p['lat'] for p in g])
+        x, y = TO.transform([p['lon'] for p in g], [p['lat'] for p in g])
         out.append(([(2 * (a - CX + HALF), 2 * (CY + HALF - b)) for a, b in zip(x, y)], outer))
     return out
 

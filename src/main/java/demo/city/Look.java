@@ -7,21 +7,21 @@ record Look(double x, double y, double z, double yaw, double pitch, double away,
     static final double[] WYLD = {-2500, 3900, 72};
     static final double YAW = 150.3, FOCAL = 2982, HORIZON = 899; // degrees from north, pixels of the painting
     static final double EYES = 1.7, NEAR = 1; // meters: the eyes of somebody in the street, and how far ahead the place is that they look at
-    private static final double FAR_AWAY = 3400;
+    private static final double FAR_AWAY = 3400, WIDE = City.WIDTH / 1600.; // the numbers below are for pictures of 1600 pixels
 
     static Look air(double x, double y, double z, double yaw, double pitch, double away) {
-        return new Look(x, y, z, yaw, pitch, away, 1150, 30);
+        return new Look(x, y, z, yaw, pitch, away, 1150 * WIDE, 30 * WIDE);
     }
 
     /** Somebody in the street. @param z of the ground */
     static Look street(double x, double y, double z, double yaw, double pitch) {
         double a = Math.toRadians(yaw), p = Math.toRadians(pitch);
-        return new Look(x + NEAR * Math.sin(a) * Math.cos(p), y + NEAR * Math.cos(a) * Math.cos(p), z + EYES - NEAR * Math.sin(p), yaw, pitch, NEAR, 900, 0);
+        return new Look(x + NEAR * Math.sin(a) * Math.cos(p), y + NEAR * Math.cos(a) * Math.cos(p), z + EYES - NEAR * Math.sin(p), yaw, pitch, NEAR, 900 * WIDE, 0);
     }
 
     static Look painter() {
         double a = Math.toRadians(YAW);
-        return new Look(WYLD[0] + FAR_AWAY * Math.sin(a), WYLD[1] + FAR_AWAY * Math.cos(a), WYLD[2], YAW, 0, FAR_AWAY, FOCAL * City.WIDTH / City.SHEET_W, 41);
+        return new Look(WYLD[0] + FAR_AWAY * Math.sin(a), WYLD[1] + FAR_AWAY * Math.cos(a), WYLD[2], YAW, 0, FAR_AWAY, FOCAL * City.WIDTH / City.SHEET_W, 41 * WIDE);
     }
 
     private static final double WIDER = 1.3; // how much a flight likes to go up instead of far

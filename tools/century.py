@@ -231,11 +231,10 @@ def main():
     s_ = lambda name, *bands: Image.fromarray(np.stack(bands, -1).astype('uint8') if len(bands) > 1 else bands[0].astype('uint8')).save(f'{OUT}/{name}', optimize=True)
     s_('edges_old.png', *np.moveaxis(old, -1, 0))
     s_('edges_then.png', sides['1889'], sides['1955'], angles['1955'], today)
-    s_('angles.png', angles['1650'], angles['1809'], angles['1850'], angles['1889'])
     s_('walls_then.png', tops['1889'], tops['1955'], tops['1955'] * 0)
     for name in LAYERS:
         Image.fromarray(maps[name].astype('uint8')).save(f'{OUT}/map{name}.jpg', quality=82)
-    for f in ('edges_old.png', 'edges_then.png', 'angles.png', 'walls_then.png', 'map1889.jpg', 'map1955.jpg'):
+    for f in ('edges_old.png', 'edges_then.png', 'walls_then.png', 'map1889.jpg', 'map1955.jpg'):
         print(f, os.path.getsize(f'{OUT}/{f}') // 1024, 'KB')
 
 

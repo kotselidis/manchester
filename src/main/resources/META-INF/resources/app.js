@@ -4,7 +4,7 @@
 }
 
 const $ = id => document.getElementById(id)
-const WIDTH = 1600, HEIGHT = 896
+const WIDTH = 1800, HEIGHT = 1008
 const YEARS = ['1650', '1809', '1850', '1889', '1955', '2002', '2020', 'Today']
 const picture = $('picture'), pen = picture.getContext('2d', { alpha: false })
 let socket, waits = 0, asked = 0, soon = null, state = null, again = 0, wish = { hello: true }, held = false, story = [], parts = []

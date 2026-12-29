@@ -9,8 +9,8 @@ import javax.imageio.ImageIO;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 
-/** What is known about the city: measured heights, the outlines of the houses, three old maps, a map of today, and a painting. A second picture follows the first in the same array. tools/prepare.py and tools/streets.py made the files. */
-record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, IntArray walls, FloatArray far, IntArray farPhoto, IntArray sheet, List<Dated> dated) {
+/** What is known about the city: measured heights, the outlines of the houses, three old maps, a map of today, and a painting. A second picture follows the first in the same array. The folder tools made the files. */
+record Land(FloatArray ground, IntArray things, Shapes shapes, IntArray photo, IntArray walls, FloatArray far, IntArray farPhoto, IntArray sheet, List<Dated> dated) {
 
     /** A building of today whose year is known. @param x, y meters from the middle @param high meters */
     record Dated(int year, String name, int x, int y, int high) {
@@ -24,7 +24,7 @@ record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, I
     }
 
     static Land read() {
-        return new Land(heights("ground.png"), allThings(), allOlds(), maps(), painted(), heights("farground.png", "far.png", "around.png"), colors("farmaps.jpg", "far.jpg", "around.jpg"), colors("wyld.jpg"), rows());
+        return new Land(grounds(), allThings(), Shapes.read(), maps(), painted(), around(), colors("farmaps.jpg", "far.jpg", "around.jpg"), colors("wyld.jpg"), rows());
     }
 
     private static BufferedImage image(String name) {
@@ -41,12 +41,48 @@ record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, I
         return raster.getSamples(0, 0, raster.getWidth(), raster.getHeight(), band, (int[]) null);
     }
 
+    /** The ground of the city, and behind it a second square with the three places outside. */
+    private static FloatArray grounds() {
+        int[] city = band("ground.png", 0), around = band("around_ground.png", 0);
+        var all = new FloatArray(2 * City.CELLS);
+        for (int i = 0; i < city.length; i++) {
+            all.set(i, city[i] / 50f);
+        }
+        for (int i = 0; i < around.length; i++) {
+            all.set(City.CELLS + outside(i), around[i] / 50f);
+        }
+        return all;
+    }
+
+    /** Where a cell of one of the places outside is in their square. */
+    private static int outside(int i) {
+        int place = i / (City.AROUND * City.AROUND), one = i % (City.AROUND * City.AROUND);
+        return (City.ASIDE + one / City.AROUND) * City.SIDE + City.ASIDE + place * City.NEXT + one % City.AROUND;
+    }
+
+    /** The land around: bare, then with its trees, then only its houses, as blocks above the bare land. What is not green on the map and high is taken for a house. */
+    private static FloatArray around() {
+        FloatArray both = heights("farground.png", "far.png");
+        int many = City.FAR * City.FAR;
+        var all = new FloatArray(3 * many);
+        var map = image("far.jpg");
+        for (int i = 0; i < many; i++) {
+            float bare = both.get(i), high = both.get(many + i) - bare;
+            int c = map.getRGB(i % City.FAR, i / City.FAR), r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            boolean house = high > 2.5f && (g < r + 8 || g < b + 8);
+            all.set(i, bare);
+            all.set(many + i, house ? bare : both.get(many + i));
+            all.set(2 * many + i, house ? high : 0);
+        }
+        return all;
+    }
+
     private static FloatArray heights(String... names) {
         FloatArray all = null;
         int from = 0;
         for (int n = 0; n < names.length; n++) {
             int[] one = band(names[n], 0);
-            all = all == null ? new FloatArray(names.length == 3 ? 2 * one.length + 3 * City.AROUND * City.AROUND : names.length * one.length) : all;
+            all = all == null ? new FloatArray(names.length * one.length) : all;
             for (int i = 0; i < one.length; i++) {
                 all.set(from + i, one[i] / 50f);
             }
@@ -62,7 +98,7 @@ record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, I
         for (int n = 0; n < names.length; n++) {
             var image = image(names[n]);
             int w = image.getWidth(), h = image.getHeight();
-            all = all == null ? new IntArray(names.length == 3 ? 2 * w * h + 3 * City.AROUND * City.AROUND : names.length * w * h) : all;
+            all = all == null ? new IntArray(names.length == 3 ? 2 * w * h + 12 * City.AROUND * City.AROUND : names.length * w * h) : all;
             var row = new int[w];
             for (int y = 0; y < h; y++) {
                 image.getRGB(0, y, w, 1, row, 0, w);
@@ -75,10 +111,10 @@ record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, I
         return all;
     }
 
-    /** First the three old maps, one in each color, then the map of today, then the edges of the houses and the directions of their walls. */
+    /** First the three old maps, one in each color, then the map of today, then the edges of the houses. */
     private static IntArray maps() {
         int size = City.PHOTO * City.PHOTO;
-        var all = new IntArray(6 * size);
+        var all = new IntArray(5 * size);
         var today = image("today.jpg");
         var row = new int[City.PHOTO];
         for (int y = 0; y < City.PHOTO; y++) {
@@ -95,7 +131,7 @@ record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, I
         into(all, 0, 24, band("map1889.jpg", 0));
         into(all, size, 24, band("map1955.jpg", 0));
         int from = 2 * size;
-        for (String name : List.of("edges_old.png", "edges_now.png", "edges_then.png", "angles.png")) {
+        for (String name : List.of("edges_old.png", "edges_now.png", "edges_then.png")) {
             var raster = image(name).getRaster();
             for (int k = 0; k < 4; k++) {
                 into(all, from, 8 * k, raster.getSamples(0, 0, City.PHOTO, City.PHOTO, k, (int[]) null));
@@ -114,25 +150,14 @@ record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, I
     /** What is in the numbers stands in City. */
     private static IntArray allThings() {
         int[] high = band("roofs.png", 0), far = band("kinds.png", 0), year = band("kinds.png", 1), house = band("kinds.png", 2), look = band("times.png", 1);
-        var all = new IntArray(high.length);
+        int[] trees = band("around_trees.png", 0), green = band("trees.png", 0);
+        var all = new IntArray(2 * high.length);
+        for (int i = 0; i < trees.length; i++) {
+            all.set(high.length + outside(i), trees[i]);
+        }
         for (int i = 0; i < high.length; i++) {
-            all.set(i, high[i] | far[i] << 10 | year[i] << 18 | (house[i] & 1) << 26 | look[i] << 27);
+            all.set(i, ((house[i] & 1) == 0 ? green[i] : high[i]) | far[i] << 10 | year[i] << 18 | (house[i] & 1) << 26 | look[i] << 27);
         }
-        return all;
-    }
-
-    private static IntArray allOlds() {
-        int[] was = band("was.png", 0), later = band("later.png", 0);
-        var all = new IntArray(3 * was.length);
-        for (int k = 0; k < 3; k++) {
-            into(all, 0, 8 * k, band("walls.png", k));
-        }
-        into(all, 0, 24, band("times.png", 0));
-        into(all, was.length, 0, was);
-        into(all, was.length, 10, later);
-        into(all, was.length, 20, band("houses.png", 0));
-        into(all, 2 * was.length, 0, band("walls_then.png", 0));
-        into(all, 2 * was.length, 8, band("walls_then.png", 1));
         return all;
     }
 
@@ -148,9 +173,9 @@ record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, I
             all.set(k * City.FACTS + 4, Integer.parseInt(row[5]));
             all.set(k * City.FACTS + 5, Integer.parseInt(row[6]));
             int w = City.WALL_W, h = City.WALL_H, at = City.WALLS * City.FACTS + k * City.wallSize();
-            int[] now = image("walls/" + row[0] + ".jpg").getRGB(0, 0, w, h, null, 0, w), night = band("walls/" + row[0] + "_night.jpg", 0);
+            int[] now = image("walls/" + row[0] + ".jpg").getRGB(0, 0, w, h, null, 0, w), night = band("walls/" + row[0] + "_night.jpg", 0); // half as wide and high
             for (int i = 0; i < now.length; i++) {
-                now[i] = now[i] & 0xffffff | night[i] << 24;
+                now[i] = now[i] & 0xffffff | night[i / w / 2 * (w / 2) + i % w / 2] << 24;
             }
             for (int level = 0; level < City.LEVELS; level++) {
                 for (int i = 0; i < now.length; i++) {

@@ -1,4 +1,4 @@
-"""Measures three places outside the middle of the city to the meter, Old Trafford, the Etihad Stadium and the old buildings of the university: src/main/resources/data/around.png and around.jpg.
+"""Measures three places outside the middle of the city to the meter, Old Trafford, the Etihad Stadium and the old buildings of the university: around.png and around_top.png, the ground and what stands on it, and around.jpg with its colors in half meters, all in src/main/resources/data. shapes.py makes houses of it.
 Needs what tools/prepare.py needs, and the same folder for downloads as the first argument."""
 import io, json, urllib.parse, zipfile
 import numpy as np, rasterio
@@ -31,12 +31,13 @@ def shapes(name, x, y):
 
 def main():
     back = Transformer.from_crs(4326, 27700, always_xy=True)
-    heights, colors = [], []
+    heights, tops, colors = [], [], []
     for name, (x, y) in PLACES.items():
         ground, top = measured(p.GROUND, x, y), measured(p.SURFACE, x, y)
         print(name, ground.min(), ground.max(), (top - ground).max())
-        heights.append(np.maximum(ground, top))
-        n = 2
+        heights.append(ground)
+        tops.append(np.maximum(0, top - ground))
+        n = 4
         image = Image.new('RGB', (SIDE * n, SIDE * n), (118, 116, 112))
         draw = ImageDraw.Draw(image)
         found = shapes(name, x, y)
@@ -61,12 +62,14 @@ def main():
                     draw.line(l, fill=(52, 66, 72), width=10 * n)
                 elif len(l) > 2:
                     draw.polygon(l, fill=(52, 66, 72) if t.get('natural') == 'water' else (74, 124, 48) if t.get('leisure') == 'pitch' else (84, 108, 58) if k < 4 else (152, 150, 147))
-        colors.append(image.resize((SIDE, SIDE), Image.LANCZOS))
+        colors.append(image.resize((2 * SIDE, 2 * SIDE), Image.LANCZOS))
     Image.fromarray((np.vstack(heights) * 50).round().astype(np.uint16)).save(f'{p.OUT}/around.png')
-    all = Image.new('RGB', (SIDE, 3 * SIDE))
+    Image.fromarray((np.vstack(tops) * 4).round().astype(np.uint16)).save(f'{p.OUT}/around_top.png')
+    all = Image.new('RGB', (2 * SIDE, 6 * SIDE))
     for i, c in enumerate(colors):
-        all.paste(c, (0, i * SIDE))
+        all.paste(c, (0, 2 * i * SIDE))
     all.save(f'{p.OUT}/around.jpg', quality=90)
 
 
-main()
+if __name__ == '__main__':
+    main()

@@ -8,19 +8,27 @@ import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 /** Draws the city: for each pixel, what a ray from the eye meets. Houses have exact edges and measured, mapped or guessed heights. Meters, x to the east, y to the north, z above the sea. */
 final class City {
 
-    static final int WIDTH = 1600, HEIGHT = 896;
+    static final int WIDTH = 1800, HEIGHT = 1008;
     static final int SIDE = 3000, PHOTO = 2 * SIDE, SMALL = SIDE / 8, BIG = (SIDE + 63) / 64; // cells of 1, 0.5, 8 and 64 meters
     static final int CELLS = SIDE * SIDE, PIXELS = PHOTO * PHOTO;
     static final int FAR = 1400, CELL = 8; // the land around, and its meters per cell
     static final int AROUND = 640; // cells of one meter, for each of three places outside the middle: Old Trafford, the Etihad Stadium, the university
-    static final int WALLS = 64, FACTS = 16, WALL_W = 1024, WALL_H = 768, LEVELS = 5, STYLES = 24; // pictures of walls, each also in smaller sizes, behind a table with some numbers for each of them; the first are styles, the others real buildings
+    static final int WALLS = 128, FACTS = 16, WALL_W = 1280, WALL_H = 960, LEVELS = 5, STYLES = 24; // pictures of walls, each also in smaller sizes, behind a table with some numbers for each of them; the first are styles, the others real buildings
+    /** The shapes of the houses. For each layer and square meter the roof there, 0 for none, or minus one minus the place of a list if walls pass: the roof in the middle of the cell, how many walls, and their numbers. Behind the lists are the two roofs beside each wall, first the one to its left. Before all stands where the lists, these pairs, and the walls behind the roofs begin.
+     * A roof is ROOF numbers: its height in its middle, how much it rises for each meter to the east and south, the middle, how steep it falls to all four sides (less than 0: the roof of an old house, with the height of the eaves, half its width and how high it can be), the direction of its walls, its eaves, which wall picture, a number for the house with its look, its top, the ground, the distance from the cathedral, the year in steps, the step in which it came or went, and the eaves of the main part of the house.
+     * A wall is WALL numbers: from x, y to x, y, how far along the whole wall that is, and how long the whole wall is. x, y are meters from the north-west corner. */
+    static final float VIVID = 0.65f; // how much stronger the colors are on the screen
+    static final int LAYERS = 8, SETS = 9, ASIDE = 100, NEXT = 700, OUTSIDE = 2; // behind the layers is a square with the three places outside, side by side, and this is the number of its world after the two times
+    static final int HEAD = 4, ROOF = 17, WALL = 7;
+    static final int BLOCKS = 3 * CELLS, HUGE = BLOCKS + 3 * SMALL * SMALL, HIGH = HUGE + 3 * BIG * BIG; // where the highest places of larger blocks begin
+    static final float MIDDLE_X = 0.513f, MIDDLE_Y = 0.507f; // the point of a cell whose roof is noted
     static final int SHEET_W = 2400, SHEET_H = 1538; // the painting
     static final float UNIT = 10.5f; // meters per step of the distance from the cathedral
     /** Eye (0-2), right, up, ahead (3-11), focal length and how far the middle is moved down, in pixels (12, 13), how far the pixel is moved for smooth edges (14, 15), how many pictures are added up already (16), how much of the picture is the painting (17), the way the painter looks: x, y (18, 19), his focal length in pixels of the painting (20), the row of his horizon (21), the sun (22-24), how much it is night (25), the window into another time: 0 none, 1 all to the right of x, 2 a circle (26), x, y and radius in pixels (27-29), how much the houses look built and not like paper (30), how red the houses of a known year are (31), whether both times are the same as in the last picture (38), then two times: one for the picture, one for the window. */
-    static final int VIEW = 80, STILL = 38, TIME = 40, OTHER = 60;
+    static final int VIEW = 80, AGAIN = 38, WINDOW = 26, TIME = 40, OTHER = 60;
     /** In a time: how high the houses of the five plans stand (0-4), the year in steps (5), how far from the cathedral the city that is measured has come (6), how much of what came after 2020 stands (7), how much it is today around the city and in the sky (8), how much of each plan's ink is on the ground (9-13). */
     static final int YEAR = 5, REACH = 6, LATE = 7, DAY = 8, INK = 9, PLANS = 5;
-    private static final float HALF = SIDE / 2f, NEVER = 1e9f, TOP = 330f; // nothing is higher than that
+    private static final float HALF = SIDE / 2f, NEVER = 1e9f, LOW = 0.002f, TOP = 330f; // nothing is higher than that
     private static final int GROUND = 0, DATED = 2, NOW = 3, TREE = 4, GONE = 5, NEW = 6, OLD = 10; // and one more for each later plan
 
     private City() {
@@ -63,62 +71,85 @@ final class City {
     }
 
     // ---- what stands. In a thing: its height in quarter meters (10 bits), its distance from the cathedral (8), its year in steps, 0 if it is not known (8), 1 for a house (1), its look (3).
-    // In an old one: the heights of the walls on the three maps, in quarter meters (8 each), and the year in steps in which something without a known year came or went (8).
-    // The second part of the old ones: the height in 2002 of what is gone (10), and of what came after 2020 (10). The third: the walls on the plans of 1889 and 1955 (8 each).
 
     static float arrived(int thing, float reach) {
         return smooth(0f, 90f, reach - ((thing >> 10) & 255) * UNIT);
     }
 
-    /** How far a thing of today stands. */
-    static float grown(int thing, int old, float reach, float year) {
-        int step = (thing >> 18) & 255;
-        int came = (old >> 24) & 255;
-        float is = arrived(thing, reach);
-        if (step > 0) {
+    /** Whether a layer has houses in this time: 0 today, 1 gone since 2002, 2 newer than 2020, then the five plans. */
+    static boolean shown(FloatArray view, int t, int layer) {
+        return layer == 0 || (layer == 1 ? view.get(t + REACH) > 0f : (layer == 2 ? view.get(t + LATE) > 0f : view.get(t + layer - 3) > 0f));
+    }
+
+    /** How far a house stands, from 0 to 1. */
+    static float stands(FloatArray view, FloatArray forms, int t, int layer, int roof) {
+        int r = roof * ROOF;
+        float there = smooth(0f, 90f, view.get(t + REACH) - forms.get(r + 13) * UNIT);
+        float year = view.get(t + YEAR);
+        float step = forms.get(r + 14);
+        float came = forms.get(r + 15);
+        float is = there;
+        if (layer == 0 && step > 0f) {
             is = smooth(step - TornadoMath.min(4f, step), step, year);
-        } else if (came > 0 && ((thing >> 26) & 1) == 1) {
-            is *= smooth(came - 1f, came, year);
+        } else if (layer == 0 && came > 0f) {
+            is = there * smooth(came - 1f, came, year);
+        } else if (layer == 1) {
+            is = there * (1f - smooth(came - 1f, came, year));
+        } else if (layer == 2) {
+            is = view.get(t + LATE);
+        } else if (layer == LAYERS) {
+            is = view.get(t + DAY);
+        } else if (layer > 2) {
+            is = view.get(t + layer - 3) * (1f - there);
         }
         return is;
     }
 
-    static float gone(int thing, int old, float reach, float year) {
-        int came = (old >> 24) & 255;
-        return arrived(thing, reach) * (1f - smooth(came - 1f, came, year));
+    /** The highest place of a house above the sea. */
+    static float top(FloatArray view, FloatArray forms, int t, int layer, int roof) {
+        float is = roof > 0 ? (layer == LAYERS ? 1f : stands(view, forms, t, layer, roof)) : 0f;
+        return is > LOW ? forms.get(roof * ROOF + 12) + is * forms.get(roof * ROOF + 11) : 0f;
     }
 
     /** The highest that there can be in a cell, for looking over it quickly. */
-    static void build(KernelContext ctx, FloatArray view, FloatArray ground, IntArray things, IntArray olds, FloatArray top) {
+    static void build(KernelContext ctx, FloatArray view, FloatArray ground, IntArray things, IntArray shapes, FloatArray forms, FloatArray high) {
         int id = ctx.globalIdx;
-        if (id < 2 * CELLS && view.get(STILL) == 0f) {
+        int world = id / CELLS;
+        if (id < 3 * CELLS && (((int) view.get(AGAIN) >> world) & 1) == 1) {
             int cell = id % CELLS;
-            int t = id < CELLS ? TIME : OTHER;
-            int thing = things.get(cell);
-            int old = olds.get(cell);
-            int more = olds.get(CELLS + cell);
-            float reach = view.get(t + REACH);
-            float year = view.get(t + YEAR);
-            float most = (thing & 1023) * grown(thing, old, reach, year);
-            most = TornadoMath.max(most, (more & 1023) * gone(thing, old, reach, year));
-            most = TornadoMath.max(most, ((more >> 10) & 1023) * view.get(t + LATE));
-            float then = 0f;
-            int later = olds.get(2 * CELLS + cell);
-            for (int k = 0; k < PLANS; k++) {
-                float wall = (k < 3 ? (old >> (8 * k)) & 255 : (later >> (8 * (k - 3))) & 255) * view.get(t + k);
-                then = TornadoMath.max(then, wall > 0f ? wall + 14f : 0f);
+            int t = world == 1 ? OTHER : TIME;
+            int from = world == OUTSIDE ? CELLS + cell : cell;
+            int thing = things.get(from);
+            float most = ground.get(from);
+            if (((thing >> 26) & 1) == 0) {
+                most += 0.25f * (thing & 1023) * (world == OUTSIDE ? 1f : arrived(thing, view.get(t + REACH)));
             }
-            most = TornadoMath.max(most, then * (1f - arrived(thing, reach)));
-            top.set(id, ground.get(cell) + 0.25f * most + 0.1f);
+            for (int layer = world == OUTSIDE ? LAYERS : 0; layer < (world == OUTSIDE ? SETS : LAYERS); layer++) {
+                if (layer == LAYERS || shown(view, t, layer)) {
+                    int what = shapes.get(HEAD + layer * CELLS + cell);
+                    if (what > 0) {
+                        most = TornadoMath.max(most, top(view, forms, t, layer, what));
+                    } else if (what < 0) {
+                        int at = shapes.get(0) - what - 1;
+                        int many = shapes.get(at + 1);
+                        for (int i = 0; i < many; i++) {
+                            int pair = shapes.get(1) + 2 * shapes.get(at + 2 + i);
+                            most = TornadoMath.max(most, TornadoMath.max(top(view, forms, t, layer, shapes.get(pair)), top(view, forms, t, layer, shapes.get(pair + 1))));
+                        }
+                    }
+                }
+            }
+            high.set(id, most + 0.1f);
         }
     }
 
     /** The highest place in each block and right around it, for both times. */
-    static void highest(KernelContext ctx, FloatArray view, FloatArray from, FloatArray to, int wide, int blocks, int size) {
+    static void highest(KernelContext ctx, FloatArray view, FloatArray high, int from, int to, int wide, int blocks, int size) {
         int id = ctx.globalIdx;
-        if (id < 2 * blocks * blocks && view.get(STILL) == 0f) {
+        int world = id / (blocks * blocks);
+        if (id < 3 * blocks * blocks && (((int) view.get(AGAIN) >> world) & 1) == 1) {
             int one = id % (blocks * blocks);
-            int base = id < blocks * blocks ? 0 : wide * wide;
+            int base = from + world * wide * wide;
             int x = (one % blocks) * size;
             int y = (one / blocks) * size;
             float most = 0f;
@@ -126,10 +157,10 @@ final class City {
                 for (int i = -1; i <= size; i++) {
                     int cx = TornadoMath.max(0, TornadoMath.min(wide - 1, x + i));
                     int cy = TornadoMath.max(0, TornadoMath.min(wide - 1, y + j));
-                    most = TornadoMath.max(most, from.get(base + cy * wide + cx));
+                    most = TornadoMath.max(most, high.get(base + cy * wide + cx));
                 }
             }
-            to.set(id, most);
+            high.set(to + id, most);
         }
     }
 
@@ -159,7 +190,7 @@ final class City {
         return 0.25f * (a * (1f - fy) + b * fy);
     }
 
-    /** How far it is to an edge, less than 0 inside, up to 8 meters. The photos are: the old maps, the map of today, the edges of the houses of 1650, 1809, 1850 and of those that are gone since 2002, the edges of today's houses, the new ones, the trees and the roads, then the edges of the houses of 1889 and 1955. Behind these: where the walls of 1955 and of today look to, and in the last photo those of 1650, 1809, 1850 and 1889. The old maps have the plan of 1889 in their highest bits, and the map of today that of 1955. */
+    /** How far it is to an edge, less than 0 inside, up to 8 meters. The photos are: the old maps, the map of today, the edges of the houses of 1650, 1809, 1850 and of those that are gone since 2002, the edges of today's houses, the new ones, the trees and the roads, then the edges of the houses of 1889 and 1955. They are only for the shade beside the houses and for the trees. The old maps have the plan of 1889 in their highest bits, and the map of today that of 1955. */
     static float edge(IntArray photo, int from, int shift, float x, float y) {
         float gx = TornadoMath.max(0f, TornadoMath.min(PHOTO - 1.01f, 2f * x - 0.5f));
         float gy = TornadoMath.max(0f, TornadoMath.min(PHOTO - 1.01f, 2f * y - 0.5f));
@@ -196,65 +227,210 @@ final class City {
         return d;
     }
 
-    static float pitched(float d) {
-        return TornadoMath.min(3.2f, -0.8f * d);
-    }
-
-    /** How high above the ground something is in this place: the kind (see above) times 1000, and the meters. */
-    static float standing(FloatArray view, IntArray things, IntArray olds, IntArray photo, int t, float x, float y) {
-        int cell = TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) y)) * SIDE + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) x));
-        int thing = things.get(cell);
-        int old = olds.get(cell);
-        float reach = view.get(t + REACH);
-        float year = view.get(t + YEAR);
-        float most = 0f;
-        int kind = GROUND;
-        if (edge(photo, 3 * PIXELS, 0, x, y) < 0f) {
-            float h = bits(things, 0, 0, x, y) * grown(thing, old, reach, year);
-            if (h > most) {
-                most = h;
-                kind = ((thing >> 18) & 255) > 0 ? DATED : NOW;
-            }
-        }
-        float past = 1f - arrived(thing, reach);
-        if (past > 0f) {
-            int later = olds.get(2 * CELLS + cell);
-            for (int k = 0; k < PLANS; k++) {
-                float is = view.get(t + k) * past;
-                float wall = 0.25f * (k < 3 ? (old >> (8 * k)) & 255 : (later >> (8 * (k - 3))) & 255);
-                if (is > 0f && wall > 0f) {
-                    float d = plan(photo, k, x, y);
-                    float h = (wall + pitched(d)) * is;
-                    if (d < 0f && h > most && (kind != DATED || most < 1f)) {
-                        most = h;
-                        kind = OLD + k;
+    /** The roof in a place of a cell: beyond the last wall on the way from the middle of the cell to there. */
+    static int roofAt(IntArray shapes, FloatArray forms, int layer, int cell, float x, float y) {
+        int what = shapes.get(HEAD + layer * CELLS + cell);
+        int is = what;
+        if (what < 0) {
+            int at = shapes.get(0) - what - 1;
+            is = shapes.get(at);
+            int many = shapes.get(at + 1);
+            float mx = cell % SIDE + MIDDLE_X;
+            float my = cell / SIDE + MIDDLE_Y;
+            float dx = x - mx;
+            float dy = y - my;
+            float last = 0f;
+            for (int i = 0; i < many; i++) {
+                int wall = shapes.get(at + 2 + i);
+                int w = shapes.get(2) + wall * WALL;
+                float ax = forms.get(w);
+                float ay = forms.get(w + 1);
+                float bx = forms.get(w + 2) - ax;
+                float by = forms.get(w + 3) - ay;
+                float turn = bx * dy - by * dx;
+                if (turn != 0f) {
+                    float s = (by * (mx - ax) - bx * (my - ay)) / turn;
+                    float along = (dy * (mx - ax) - dx * (my - ay)) / turn;
+                    if (s > last && s <= 1f && along >= 0f && along <= 1f) {
+                        last = s;
+                        is = shapes.get(shapes.get(1) + 2 * wall + (turn > 0f ? 0 : 1));
                     }
                 }
             }
         }
-        if (reach > 0f && (olds.get(CELLS + cell) & 1023) > 0 && edge(photo, 2 * PIXELS, 24, x, y) < 0f) {
-            float h = bits(olds, CELLS, 0, x, y) * gone(thing, old, reach, year);
-            if (h > most) {
-                most = h;
-                kind = GONE;
+        return is;
+    }
+
+    /** One of the planes that a roof is the lowest of. @return how high it is in a place, or how much it rises along a direction if only is 0 */
+    static float plane(FloatArray forms, int r, int k, float x, float y, float only) {
+        float steep = forms.get(r + 5);
+        float h = forms.get(r) * only;
+        if (steep == 0f) {
+            h += forms.get(r + 1) * x + forms.get(r + 2) * y;
+        } else {
+            float cos = forms.get(r + 6);
+            float sin = forms.get(r + 7);
+            float u = x * cos + y * sin;
+            float v = y * cos - x * sin;
+            if (steep > 0f) {
+                h -= steep * (k == 0 ? u : (k == 1 ? -u : (k == 2 ? v : -v)));
+            } else {
+                h += k == 2 ? forms.get(r + 2) * only : -steep * (forms.get(r + 1) * only + (k == 0 ? v : -v));
             }
         }
-        float late = view.get(t + LATE);
-        if (late > 0f && edge(photo, 3 * PIXELS, 8, x, y) < 0f) {
-            float h = 0.25f * ((olds.get(CELLS + cell) >> 10) & 1023) * late;
-            if (h > most) {
-                most = h;
-                kind = NEW;
+        return h;
+    }
+
+    static int planes(FloatArray forms, int r) {
+        float steep = forms.get(r + 5);
+        return steep == 0f ? 1 : (steep > 0f ? 4 : 3);
+    }
+
+    /** How high a roof is above the ground of its house. */
+    static float over(FloatArray forms, int roof, float x, float y) {
+        int r = roof * ROOF;
+        float h = NEVER;
+        int many = planes(forms, r);
+        for (int k = 0; k < many; k++) {
+            h = TornadoMath.min(h, plane(forms, r, k, x - forms.get(r + 3), y - forms.get(r + 4), 1f));
+        }
+        return h;
+    }
+
+    /** Where a ray is first under a roof. @param is how far the house stands @return meters, or NEVER */
+    static float under(FloatArray forms, int roof, float is, float x0, float y0, float oz, float dx, float ey, float dz, float from, float to) {
+        int r = roof * ROOF;
+        float x = x0 - forms.get(r + 3);
+        float y = y0 - forms.get(r + 4);
+        float z = oz - forms.get(r + 12);
+        float a = from;
+        float b = to;
+        int many = planes(forms, r);
+        for (int k = 0; k < many; k++) {
+            float above = z - is * plane(forms, r, k, x, y, 1f);
+            float rise = dz - is * plane(forms, r, k, dx, ey, 0f);
+            if (TornadoMath.abs(rise) < 1e-7f) {
+                b = above > 0f ? -1f : b;
+            } else if (rise < 0f) {
+                a = TornadoMath.max(a, -above / rise);
+            } else {
+                b = TornadoMath.min(b, -above / rise);
             }
         }
-        return kind * 1000f + most;
+        return a <= b ? a : NEVER;
+    }
+
+    /** What a ray meets of one layer in one cell. @param note where to write which roof, which wall or -1, and the roof before the wall @return meters, or NEVER */
+    static float meet(FloatArray view, IntArray shapes, FloatArray forms, FloatArray note, int id, int t0, int layer, int cell, float x0, float y0, float oz, float dx, float ey, float dz, float from, float to, float best) {
+        float found = NEVER;
+        int what = shapes.get(HEAD + layer * CELLS + cell);
+        if (what != 0) {
+            int now = what > 0 ? what : roofAt(shapes, forms, layer, cell, x0 + from * dx, y0 + from * ey);
+            int at = what > 0 ? 0 : shapes.get(0) - what - 1;
+            int many = what > 0 ? 0 : shapes.get(at + 1);
+            int wall = -1;
+            int before = 0;
+            float a = from;
+            boolean go = true;
+            for (int step = 0; step < 14 && go; step++) {
+                float next = to;
+                int through = -1;
+                boolean left = false;
+                for (int i = 0; i < many; i++) {
+                    int one = shapes.get(at + 2 + i);
+                    int w = shapes.get(2) + one * WALL;
+                    float ax = x0 - forms.get(w);
+                    float ay = y0 - forms.get(w + 1);
+                    float bx = forms.get(w + 2) - forms.get(w);
+                    float by = forms.get(w + 3) - forms.get(w + 1);
+                    float turn = bx * ey - by * dx;
+                    if (turn != 0f) {
+                        float s = (by * ax - bx * ay) / turn;
+                        if ((s > a || (s == a && one > wall)) && s < next) {
+                            float along = TornadoMath.abs(bx) > TornadoMath.abs(by) ? (ax + s * dx) / bx : (ay + s * ey) / by;
+                            if (along >= -1e-4f && along <= 1.0001f) {
+                                next = s;
+                                through = one;
+                                left = turn > 0f;
+                            }
+                        }
+                    }
+                }
+                if (now > 0) {
+                    float is = stands(view, forms, t0, layer, now);
+                    if (is > LOW) {
+                        float t = under(forms, now, is, x0, y0, oz, dx, ey, dz, a, next);
+                        if (t < best) {
+                            found = t;
+                            note.set(3 * id, now * SETS + layer);
+                            note.set(3 * id + 1, t <= a ? wall : -1);
+                            note.set(3 * id + 2, before);
+                        }
+                        go = t == NEVER;
+                    }
+                }
+                if (through < 0) {
+                    go = false;
+                } else {
+                    int pair = shapes.get(1) + 2 * through;
+                    now = shapes.get(pair + (left ? 0 : 1));
+                    before = shapes.get(pair + (left ? 1 : 0));
+                    wall = through;
+                    a = next;
+                    go = go && a < best;
+                }
+            }
+        }
+        return found;
+    }
+
+    /** How far it is to an edge of the roof behind which it goes down, up to half a meter. */
+    static float brim(FloatArray view, IntArray shapes, FloatArray forms, int t0, int layer, int roof, float x, float y) {
+        int cell = TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) y)) * SIDE + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) x));
+        int what = shapes.get(HEAD + layer * CELLS + cell);
+        float d = 0.5f;
+        if (what < 0) {
+            int at = shapes.get(0) - what - 1;
+            int many = shapes.get(at + 1);
+            float high = over(forms, roof, x, y);
+            for (int i = 0; i < many; i++) {
+                int one = shapes.get(at + 2 + i);
+                int pair = shapes.get(1) + 2 * one;
+                int other = shapes.get(pair) == roof ? shapes.get(pair + 1) : (shapes.get(pair + 1) == roof ? shapes.get(pair) : -1);
+                if (other >= 0 && (other == 0 || over(forms, other, x, y) < high - 1f)) {
+                    int w = shapes.get(2) + one * WALL;
+                    float ax = x - forms.get(w);
+                    float ay = y - forms.get(w + 1);
+                    float bx = forms.get(w + 2) - forms.get(w);
+                    float by = forms.get(w + 3) - forms.get(w + 1);
+                    float s = clamp((ax * bx + ay * by) / (bx * bx + by * by));
+                    d = TornadoMath.min(d, TornadoMath.sqrt((ax - s * bx) * (ax - s * bx) + (ay - s * by) * (ay - s * by)));
+                }
+            }
+        }
+        return d;
+    }
+
+    /** @return how high above the ground something is in this place, in meters */
+    static float standing(FloatArray view, FloatArray ground, IntArray shapes, FloatArray forms, int t, float x, float y) {
+        int cell = TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) y)) * SIDE + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) x));
+        float most = 0f;
+        for (int layer = 0; layer < LAYERS; layer++) {
+            int roof = shown(view, t, layer) ? roofAt(shapes, forms, layer, cell, x, y) : 0;
+            float is = roof > 0 ? stands(view, forms, t, layer, roof) : 0f;
+            if (is > LOW) {
+                most = TornadoMath.max(most, forms.get(roof * ROOF + 12) + is * over(forms, roof, x, y) - ground.get(cell));
+            }
+        }
+        return most;
     }
 
     /** Whether there is a leaf or a twig. */
-    static boolean leaf(IntArray things, IntArray photo, float reach, float x, float y, float up) {
-        int thing = things.get(TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) y)) * SIDE + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) x)));
-        float high = bits(things, 0, 0, x, y) * arrived(thing, reach);
-        float d = edge(photo, 3 * PIXELS, 16, x, y);
+    static boolean leaf(IntArray things, IntArray photo, boolean outside, float reach, float x, float y, float up) {
+        int from = outside ? CELLS : 0;
+        int thing = things.get(from + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) y)) * SIDE + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) x)));
+        float high = bits(things, from, 0, x, y) * (outside ? 1f : arrived(thing, reach));
+        float d = outside ? -8f : edge(photo, 3 * PIXELS, 16, x, y);
         float round = high * (0.55f + 0.45f * clamp(-d * 0.7f));
         boolean is = d < 0f && ((thing >> 26) & 1) == 0 && up < round && up > 0.28f * high;
         if (is) {
@@ -285,19 +461,25 @@ final class City {
         return k == 0 ? -1915f : (k == 1 ? 320f : -1650f);
     }
 
-    static float insideX(int k, float x) {
-        return x * CELL - FAR * CELL / 2f - placeX(k) + AROUND / 2f;
+    /** The cell that is so far to the east of the middle of the city, in its square or in that of the places outside. */
+    static float east(int k, float x) {
+        return k < 0 ? x + HALF : x - placeX(k) + AROUND / 2f + ASIDE + k * NEXT;
     }
 
-    static float insideY(int k, float y) {
-        return placeY(k) + AROUND / 2f - FAR * CELL / 2f + y * CELL;
+    static float south(int k, float y) {
+        return k < 0 ? HALF - y : placeY(k) + AROUND / 2f + ASIDE - y;
+    }
+
+    /** How high the houses in a cell of the land around are. */
+    static float block(FloatArray far, float x, float y) {
+        return far.get(2 * FAR * FAR + TornadoMath.max(0, TornadoMath.min(FAR - 1, (int) y)) * FAR + TornadoMath.max(0, TornadoMath.min(FAR - 1, (int) x)));
     }
 
     /** The land around: bare in the old times, with its houses and trees today. */
     static float land(FloatArray far, float x, float y, float today) {
-        int k = today > 0f ? place(x, y) : -1;
-        float is = k < 0 ? height(far, FAR * FAR, FAR, x, y) : height(far, 2 * FAR * FAR + k * AROUND * AROUND, AROUND, insideX(k, x), insideY(k, y));
-        return mix(height(far, 0, FAR, x, y), is, today);
+        float bare = height(far, 0, FAR, x, y);
+        float high = TornadoMath.max(height(far, FAR * FAR, FAR, x, y), bare + block(far, x, y));
+        return today > 0f && place(x, y) >= 0 ? bare - 4f : mix(bare, high, today); // these places are drawn more exactly
     }
 
     /** How far it is to the edge of a block. */
@@ -309,9 +491,8 @@ final class City {
         return TornadoMath.max(0f, TornadoMath.min(tx, ty)) + 0.02f;
     }
 
-    /** @return meters until a ray is inside the inner square: 0 if it begins there, or never */
-    static float enter(float ox, float oy, float dx, float dy) {
-        float edge = HALF - 1.5f;
+    /** @param edge how far the edges of a square are from its middle @return meters until a ray is inside: 0 if it begins there, or never */
+    static float enter(float ox, float oy, float dx, float dy, float edge) {
         float ax = TornadoMath.abs(dx) > 1e-6f ? dx : 1e-6f;
         float ay = TornadoMath.abs(dy) > 1e-6f ? dy : 1e-6f;
         float x1 = (-edge - ox) / ax;
@@ -323,84 +504,73 @@ final class City {
         return out <= TornadoMath.max(0f, in) ? NEVER : TornadoMath.max(0f, in);
     }
 
-    /** Whether something is in a place. @param d how far away anything is */
-    static boolean solid(FloatArray view, FloatArray ground, IntArray things, IntArray olds, IntArray photo, int t, float d, float x, float y, float z) {
-        float floor = height(ground, 0, SIDE, x, y);
-        boolean is = z <= floor;
-        if (!is && d < 0f) {
-            float all = standing(view, things, olds, photo, t, x, y);
-            is = z - floor <= all - 1000f * (int) (all / 1000f);
-            if (!is && view.get(t + REACH) > 0f) {
-                is = leaf(things, photo, view.get(t + REACH), x, y, z - floor);
-            }
-        }
-        return is;
-    }
-
-    /** Follows a ray over the inner square. @param fine how much a step may grow per meter of distance @param to how far to look @return meters to what it meets, or minus the meters to where it leaves the square */
-    static float march(FloatArray view, FloatArray small, FloatArray big, FloatArray ground, IntArray things, IntArray olds, IntArray photo, int t0, float ox, float oy, float oz, float dx, float dy, float dz, float from, float to, float fine) {
-        int smalls = t0 == TIME ? 0 : SMALL * SMALL;
-        int bigs = t0 == TIME ? 0 : BIG * BIG;
-        float x0 = ox + HALF;
-        float y0 = HALF - oy;
+    /** Follows a ray over the inner square, from cell to cell. @param k one of the places outside instead, or -1 @param note where to write what it meets: the roof times 8 and its layer, or -1 for the ground and -2 for a tree, then the wall or -1, and the roof before that wall @param to how far to look @return meters to what it meets, or minus the meters to where it leaves the square */
+    static float march(FloatArray view, int k, FloatArray high, FloatArray ground, IntArray things, IntArray shapes, FloatArray forms, IntArray photo, FloatArray note, int id, int t0, float ox, float oy, float oz, float dx, float dy, float dz, float from, float to) {
+        int world = k >= 0 ? OUTSIDE : (t0 == TIME ? 0 : 1);
+        int cells = world * CELLS;
+        int smalls = BLOCKS + world * SMALL * SMALL;
+        int bigs = HUGE + world * BIG * BIG;
+        int here = k >= 0 ? CELLS : 0; // where the ground and the trees begin
+        float reach = k >= 0 ? view.get(t0 + DAY) : view.get(t0 + REACH);
+        float x0 = east(k, ox);
+        float y0 = south(k, oy);
+        float left = k < 0 ? 1f : ASIDE + 3f + k * NEXT;
+        float up = k < 0 ? 1f : ASIDE + 3f;
+        float wide = k < 0 ? SIDE - 2f : AROUND - 6f;
         float ey = -dy;
-        float flat = TornadoMath.max(0.05f, TornadoMath.sqrt(dx * dx + dy * dy));
         float t = from;
-        float last = from;
         float found = 0f;
         int state = 0;
-        for (int i = 0; i < 700 && state == 0; i++) {
+        for (int i = 0; i < 3000 && state == 0; i++) {
             float x = x0 + t * dx;
             float y = y0 + t * ey;
             float z = oz + t * dz;
-            if (x < 1f || y < 1f || x > SIDE - 1f || y > SIDE - 1f || (z > TOP && dz >= 0f) || t > to) {
+            if (x < left || y < up || x > left + wide || y > up + wide || (z > TOP && dz >= 0f) || t > to) {
                 state = 2;
             } else {
                 float out = leave(x, y, dx, ey, 64f);
                 float low = TornadoMath.min(z, z + out * dz);
-                if (low > big.get(bigs + ((int) y / 64) * BIG + (int) x / 64)) {
-                    t += out;
-                    last = t;
-                } else {
+                if (low <= high.get(bigs + ((int) y / 64) * BIG + (int) x / 64)) {
                     out = leave(x, y, dx, ey, 8f);
                     low = TornadoMath.min(z, z + out * dz);
-                    if (low > small.get(smalls + ((int) y / 8) * SMALL + (int) x / 8)) {
-                        t += out;
-                        last = t;
-                    } else {
-                        float d = gap(view, photo, t0, x, y);
-                        if (solid(view, ground, things, olds, photo, t0, d, x, y, z)) {
-                            state = 1;
-                        } else {
-                            last = t;
-                            float step = d > 0f ? TornadoMath.max(0.15f, d) / flat : 0.35f;
-                            if (dz < 0f) {
-                                step = TornadoMath.min(step, (z - height(ground, 0, SIDE, x, y)) / (0.3f * flat - dz) + 0.05f);
+                    if (low <= high.get(smalls + ((int) y / 8) * SMALL + (int) x / 8)) {
+                        out = leave(x, y, dx, ey, 1f);
+                        low = TornadoMath.min(z, z + out * dz);
+                        int cell = (int) y * SIDE + (int) x;
+                        if (low <= high.get(cells + cell) + 0.3f) { // the ground may be a little higher at the edge of the cell
+                            float best = NEVER;
+                            float a = z - height(ground, here, SIDE, x, y);
+                            float b = z + out * dz - height(ground, here, SIDE, x + out * dx, y + out * ey);
+                            if (a <= 0f || b <= 0f) {
+                                best = a <= 0f ? t : t + out * a / (a - b);
+                                note.set(3 * id, -1f);
                             }
-                            t += TornadoMath.max(step, fine * t);
+                            for (int layer = k < 0 ? 0 : LAYERS; layer < (k < 0 ? LAYERS : SETS); layer++) {
+                                if (layer == LAYERS || shown(view, t0, layer)) {
+                                    best = TornadoMath.min(best, meet(view, shapes, forms, note, id, t0, layer, cell, x0, y0, oz, dx, ey, dz, t, t + out, best));
+                                }
+                            }
+                            int thing = things.get(here + cell);
+                            if (reach > 0f && (thing & 1023) > 0 && ((thing >> 26) & 1) == 0) {
+                                for (int j = 0; j < 4; j++) {
+                                    float s = t + (j + 0.5f) / 4f * out;
+                                    if (s < best && leaf(things, photo, k >= 0, reach, x0 + s * dx, y0 + s * ey, oz + s * dz - ground.get(here + cell))) {
+                                        best = s;
+                                        note.set(3 * id, -2f);
+                                    }
+                                }
+                            }
+                            if (best < NEVER) {
+                                state = 1;
+                                found = best;
+                            }
                         }
                     }
                 }
+                t += out;
             }
         }
-        if (state == 1) {
-            float a = last;
-            float b = t;
-            for (int k = 0; k < 6; k++) {
-                float m = 0.5f * (a + b);
-                float x = x0 + m * dx;
-                float y = y0 + m * ey;
-                if (solid(view, ground, things, olds, photo, t0, gap(view, photo, t0, x, y), x, y, oz + m * dz)) {
-                    b = m;
-                } else {
-                    a = m;
-                }
-            }
-            found = b;
-        } else {
-            found = -t;
-        }
-        return found;
+        return state == 1 ? TornadoMath.max(found, 1e-3f) : -t;
     }
 
     /** Follows a ray over the land around. @param to where it stops looking @return meters, or minus one if it meets nothing */
@@ -418,15 +588,14 @@ final class City {
             float z = oz + t * dz;
             if (t > to || x < 1f || y < 1f || x > FAR - 1f || y > FAR - 1f || (z > TOP && dz >= 0f)) {
                 state = 2;
-            } else if (z <= land(far, x, y, today)) {
-                state = 1;
             } else {
-                last = t;
-                float step = TornadoMath.max(TornadoMath.max(5f, 0.004f * t), 0.5f * (z - TOP));
-                if (today > 0f && z < 200f && place(x, y) >= 0) {
-                    step = TornadoMath.max(TornadoMath.max(0.9f, 0.001f * t), z - 112f); // nothing there is higher
+                float over = z - land(far, x, y, today);
+                if (over <= 0f) {
+                    state = 1;
+                } else {
+                    last = t;
+                    t += TornadoMath.max(TornadoMath.max(5f, 0.004f * t), TornadoMath.max(0.5f * (z - TOP), 0.7f * (over - 50f))); // few houses there are higher than 50 meters
                 }
-                t += step;
             }
         }
         if (state == 1) {
@@ -443,6 +612,11 @@ final class City {
             found = b;
         }
         return found;
+    }
+
+    /** The satellite sees some roofs and fields nearly white. */
+    static float calm(float v) {
+        return 0.8f * v / (1f + 1.1f * v * v);
     }
 
     /** One color of a picture, as light. @param from where it begins @param shift 16 for red, 8 for green, 0 for blue */
@@ -553,23 +727,40 @@ final class City {
         return is;
     }
 
-    /** What is in one place of a wall. Its picture has the ground floor, some storeys that repeat, and the crown. @param k which wall @param u meters along it @param v meters above the ground @param high how high the wall is @param fits whether the storeys may be stretched so that a whole number fits @return the color, and behind it how much light falls through at night */
-    static int skin(IntArray walls, int k, float u, float v, float high, float pixel, boolean fits) {
+    /** A wall gets a whole number of windows, so none is cut at a corner. @param u meters along the wall @param run how long it is @return meters along its picture */
+    static float fitted(IntArray walls, int k, float u, float run) {
+        float many = walls.get(k * FACTS + 5);
+        float bay = walls.get(k * FACTS) / 1000f / many;
+        float bays = TornadoMath.max(1f, TornadoMath.floor(run / bay + 0.5f));
+        float before = TornadoMath.floor(0.5f * (many - bays)); // the middle of the picture is in the middle of the wall
+        return u * bays * bay / run + (before + (before < 0f ? many * TornadoMath.floor(1f - before / many) : 0f)) * bay;
+    }
+
+    /** How much its storeys are stretched so that a whole number fits. @param high how high the wall is */
+    static float stretched(IntArray walls, int k, float high) {
+        float ends = (walls.get(k * FACTS + 1) + walls.get(k * FACTS + 3)) / 1000f;
+        float floor = walls.get(k * FACTS + 2) / 1000f;
+        float floors = TornadoMath.max(0f, TornadoMath.floor((high - ends) / floor + 0.5f));
+        return TornadoMath.max(0.7f, TornadoMath.min(1.35f, high / (ends + floors * floor)));
+    }
+
+    /** What is in one place of a wall. Its picture has the ground floor, some storeys that repeat, and the crown. @param k which wall @param u meters along the picture @param w meters above the ground, and top how high the wall is, both as if it was not stretched @return the color, and behind it how much light falls through at night */
+    static int skin(IntArray walls, int k, float u, float w, float top, float pixel) {
         float wide = walls.get(k * FACTS) / 1000f;
         float base = walls.get(k * FACTS + 1) / 1000f;
         float floor = walls.get(k * FACTS + 2) / 1000f;
         float crown = walls.get(k * FACTS + 3) / 1000f;
         float many = walls.get(k * FACTS + 4);
         float all = base + many * floor + crown;
-        float size = 1f;
-        if (fits) {
-            float floors = TornadoMath.max(0f, TornadoMath.floor((high - base - crown) / floor + 0.5f));
-            size = TornadoMath.max(0.75f, TornadoMath.min(1.3f, high / (base + floors * floor + crown)));
-        }
-        float w = v / size;
-        float top = high / size;
         float y = w;
-        if (top > base + crown && w > top - crown) {
+        if (top > base + 0.6f * crown && top < NEVER) { // the highest storeys are stretched a little, so none is cut
+            float floors = TornadoMath.max(0f, TornadoMath.floor((top - base - crown) / floor + 0.5f));
+            float even = base + TornadoMath.max(0f, floors - 2f) * floor;
+            float whole = base + floors * floor + crown;
+            w = w > even ? even + (w - even) * (whole - even) / (top - even) : w;
+            top = whole;
+        }
+        if (top >= base + crown && w > top - crown) {
             y = all - TornadoMath.max(0f, top - w);
         } else if (w > base) {
             float m = (w - base) / floor;
@@ -577,7 +768,7 @@ final class City {
         }
         float px = part(u / wide);
         float py = 1f - y / all;
-        float level = TornadoMath.max(0f, TornadoMath.min(LEVELS - 1.01f, TornadoMath.log(TornadoMath.max(1f, pixel * TornadoMath.max(WALL_W / wide, WALL_H / all))) * 1.4427f));
+        float level = TornadoMath.max(0f, TornadoMath.min(LEVELS - 1.01f, TornadoMath.log(TornadoMath.max(1f, 0.75f * pixel * TornadoMath.max(WALL_W / wide, WALL_H / all))) * 1.4427f));
         int l = (int) level;
         int from = WALLS * FACTS + k * wallSize();
         for (int i = 0; i < l; i++) {
@@ -591,6 +782,24 @@ final class City {
             is |= (int) (((a >> shift) & 255) * (1f - f) + ((b >> shift) & 255) * f + 0.5f) << shift;
         }
         return is;
+    }
+
+    /** The middle color of a wall, for low steps in a roof and gables. */
+    static int plain(IntArray walls, int k) {
+        int from = WALLS * FACTS + k * wallSize();
+        for (int i = 0; i < LEVELS - 1; i++) {
+            from += (WALL_W >> i) * (WALL_H >> i);
+        }
+        float r = 0f;
+        float g = 0f;
+        float b = 0f;
+        for (int i = 0; i < 16; i++) {
+            int c = tap(walls, from, WALL_W >> (LEVELS - 1), WALL_H >> (LEVELS - 1), (i % 4 + 0.5f) / 4f, (i / 4 + 0.5f) / 4f);
+            r += ((c >> 16) & 255) / 16f;
+            g += ((c >> 8) & 255) / 16f;
+            b += (c & 255) / 16f;
+        }
+        return (int) r << 16 | (int) g << 8 | (int) b;
     }
 
     /** Numbers of one wall in all its sizes. */
@@ -607,9 +816,11 @@ final class City {
         return h > (story == 0 ? 0.35f : 0.58f) ? 0.45f + 0.55f * part(h * 17f) : 0f;
     }
 
-    static void draw(KernelContext ctx, FloatArray view, FloatArray small, FloatArray big, FloatArray ground, IntArray things, IntArray olds, IntArray photo, IntArray walls, FloatArray far, IntArray farPhoto, IntArray sheet, FloatArray light, FloatArray depth) {
-        int id = ctx.globalIdx;
-        if (id < WIDTH * HEIGHT) {
+    static void draw(KernelContext ctx, FloatArray view, FloatArray high, FloatArray ground, IntArray things, IntArray shapes, FloatArray forms, IntArray photo, IntArray walls, FloatArray far, IntArray farPhoto, IntArray sheet, FloatArray light, FloatArray depth) {
+        int turn = ctx.globalIdx;
+        int square = turn / 64; // each group draws a square of 8 x 8, because rays beside each other meet the same things
+        int id = (square / (WIDTH / 8) * 8 + turn % 64 / 8) * WIDTH + square % (WIDTH / 8) * 8 + turn % 8;
+        if (turn < WIDTH * HEIGHT) {
             float ox = view.get(0);
             float oy = view.get(1);
             float oz = view.get(2);
@@ -653,17 +864,34 @@ final class City {
             float way = 0f; // so far the ray has come
             for (int bounce = 0; bounce < 2 && share > 0.015f; bounce++) {
                 // over the land around until the inner square, over that, and over the land behind it
-                float in = enter(ox, oy, dx, dy);
+                float in = enter(ox, oy, dx, dy, HALF - 1.5f);
                 int near = 0;
-                float t = in > 0f ? beyond(far, ox, oy, oz, dx, dy, dz, 1f, in, day) : -1f;
-                if (t < 0f && in < NEVER) {
-                    t = march(view, small, big, ground, things, olds, photo, t0, ox, oy, oz, dx, dy, dz, in + (in > 0f ? 0.5f : 0.02f), NEVER, bounce == 0 ? 0.0006f : 0.004f);
+                int k0 = -1; // which of the places outside
+                float outside = NEVER;
+                for (int k = 0; k < 3; k++) {
+                    float a = day > 0f ? enter(ox - placeX(k), oy - placeY(k), dx, dy, AROUND / 2f - 3.5f) : NEVER;
+                    if (a < outside) {
+                        a = march(view, k, high, ground, things, shapes, forms, photo, light, id, t0, ox, oy, oz, dx, dy, dz, a + 0.02f, outside);
+                        if (a > 0f) {
+                            outside = a;
+                            k0 = k;
+                        }
+                    }
+                }
+                float t = in > 0f ? beyond(far, ox, oy, oz, dx, dy, dz, 1f, TornadoMath.min(in, outside), day) : -1f;
+                if (t < 0f && in < outside) {
+                    t = march(view, -1, high, ground, things, shapes, forms, photo, light, id, t0, ox, oy, oz, dx, dy, dz, in + (in > 0f ? 0.5f : 0.02f), outside);
                     near = 1;
                     if (t <= 0f) {
                         near = 0;
-                        t = beyond(far, ox, oy, oz, dx, dy, dz, TornadoMath.max(1f, -t), NEVER, day);
+                        t = beyond(far, ox, oy, oz, dx, dy, dz, TornadoMath.max(1f, -t), outside, day);
                     }
                 }
+                if (t < 0f && k0 >= 0) {
+                    t = outside;
+                    near = 2;
+                }
+                k0 = near == 2 ? k0 : -1;
 
                 // the sky: paper, the smoke of the mills, or the blue of today with its clouds, or the night
                 float up = clamp(dz * 2.2f);
@@ -717,36 +945,44 @@ final class City {
                     int kind = GROUND;
                     float floor = z;
                     float wallish = 0f;
-                    if (near == 1) {
-                        // a little inside, one knows what it is
-                        float cx = x + HALF;
-                        float cy = HALF - y;
-                        float ix = cx + dx * 0.12f;
-                        float iy = cy - dy * 0.12f;
-                        float all = standing(view, things, olds, photo, t0, ix, iy);
-                        kind = (int) (all / 1000f);
-                        float high = all - 1000f * kind;
-                        floor = height(ground, 0, SIDE, cx, cy);
-                        int cell = TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) iy)) * SIDE + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) ix));
-                        int thing = things.get(cell);
-                        int old = olds.get(cell);
-                        now = arrived(thing, reach);
-                        if (kind == NOW || kind == DATED || kind == NEW || kind == GONE) {
-                            now = TornadoMath.max(now, kind == DATED ? 0f : 1f);
-                        }
-                        float above = z - floor;
-                        if (kind != GROUND && above > high + 0.6f) {
+                    if (near > 0) {
+                        float cx = east(k0, x);
+                        float cy = south(k0, y);
+                        int here = k0 >= 0 ? CELLS : 0;
+                        int met = (int) light.get(3 * id);
+                        int wall = (int) light.get(3 * id + 1);
+                        int before = (int) light.get(3 * id + 2);
+                        int layer = met < 0 ? 0 : met % SETS;
+                        int roof = met < 0 ? 0 : met / SETS;
+                        floor = height(ground, here, SIDE, cx, cy);
+                        now = k0 >= 0 ? 1f : arrived(things.get(TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) cy)) * SIDE + TornadoMath.max(0, TornadoMath.min(SIDE - 1, (int) cx))), reach);
+                        if (met == -2) {
                             kind = TREE;
-                        }
-                        if (kind == GROUND && above > 0.4f) {
-                            kind = TREE;
+                        } else if (met >= 0) {
+                            kind = layer == LAYERS ? NOW : layer > 2 ? OLD + layer - 3 : (layer == 1 ? GONE : (layer == 2 ? NEW : (forms.get(roof * ROOF + 14) > 0f ? DATED : NOW)));
+                            now = kind == DATED || kind >= OLD ? now : 1f;
                         }
                         real = TornadoMath.max(built, now);
                         white = maps(view, t0, photo, PHOTO, 2, 2f * cx, 2f * cy);
                         float mr = photo(photo, PIXELS, PHOTO, 2f * cx, 2f * cy, 16);
                         float mg = photo(photo, PIXELS, PHOTO, 2f * cx, 2f * cy, 8);
                         float mb = photo(photo, PIXELS, PHOTO, 2f * cx, 2f * cy, 0);
-                        if (kind == GROUND) {
+                        if (kind == GROUND && k0 >= 0) {
+                            nx = (height(ground, here, SIDE, cx - 1f, cy) - height(ground, here, SIDE, cx + 1f, cy)) / 2f;
+                            ny = (height(ground, here, SIDE, cx, cy + 1f) - height(ground, here, SIDE, cx, cy - 1f)) / 2f;
+                            one = 1f / TornadoMath.sqrt(1f + nx * nx + ny * ny);
+                            nx *= one;
+                            ny *= one;
+                            nz = one;
+                            int from = 2 * FAR * FAR + 4 * k0 * AROUND * AROUND;
+                            float ax = 2f * (cx - ASIDE - k0 * NEXT);
+                            float ay = 2f * (cy - ASIDE);
+                            float grain = 0.88f + 0.24f * noise(x * 1.7f + 9000f, y * 1.7f + 9000f);
+                            r = photo(farPhoto, from, 2 * AROUND, ax, ay, 16) * 1.1f * grain;
+                            g = photo(farPhoto, from, 2 * AROUND, ax, ay, 8) * 1.1f * grain;
+                            b = photo(farPhoto, from, 2 * AROUND, ax, ay, 0) * 1.1f * grain;
+                            shine = lights * night * 0.02f;
+                        } else if (kind == GROUND) {
                             float e = TornadoMath.max(0.7f, pixel);
                             nx = (height(ground, 0, SIDE, cx - e, cy) - height(ground, 0, SIDE, cx + e, cy)) / (2f * e);
                             ny = (height(ground, 0, SIDE, cx, cy + e) - height(ground, 0, SIDE, cx, cy - e)) / (2f * e);
@@ -758,7 +994,7 @@ final class City {
                             float fine = 1f - smooth(0.01f, 0.05f, pixel);
                             float water = smooth(0.03f, 0.09f, mb - mr);
                             float green = smooth(0.02f, 0.07f, mg - mb) * smooth(0.02f, 0.05f, mg - mr);
-                            float road = edge(photo, 3 * PIXELS, 24, cx, cy);
+                            float road = 0.25f * edge(photo, 3 * PIXELS, 24, cx, cy); // stored four times finer
                             float curb = TornadoMath.max(0.04f, pixel);
                             // today: asphalt, curbs, yellow lines, slabs of stone
                             float is = clamp(0.5f - road / curb);
@@ -818,84 +1054,91 @@ final class City {
                         } else {
                             boolean then = kind >= OLD;
                             int plan = kind - OLD;
-                            float d = then ? plan(photo, plan, cx, cy) : edge(photo, kind == GONE ? 2 * PIXELS : 3 * PIXELS, kind == GONE ? 24 : (kind == NEW ? 8 : 0), cx, cy);
-                            // the direction of the nearest wall
-                            int at = TornadoMath.max(0, TornadoMath.min(PHOTO - 1, (int) (2f * cy))) * PHOTO + TornadoMath.max(0, TornadoMath.min(PHOTO - 1, (int) (2f * cx)));
-                            int turn = then && plan < 4 ? photo.get(5 * PIXELS + at) >> (8 * plan) : photo.get(4 * PIXELS + at) >> (then ? 16 : 24);
-                            float angle = (turn & 255) * 0.0245436926f;
-                            float gx = TornadoMath.cos(angle);
-                            float gy = TornadoMath.sin(angle);
-                            float inner = then ? plan(photo, plan, ix, iy) : 0f;
-                            float eaves = then ? high - pitched(inner) : high;
-                            boolean upright = d > -0.45f && above < eaves + 0.05f;
-                            if (!then && !upright) {
-                                float ax = bits(things, 0, 0, cx - 1f, cy) - bits(things, 0, 0, cx + 1f, cy);
-                                float ay = bits(things, 0, 0, cx, cy + 1f) - bits(things, 0, 0, cx, cy - 1f);
-                                float fall = TornadoMath.sqrt(ax * ax + ay * ay);
-                                if (fall > 4.6f) { // too steep for a roof: a wall that stands above the roof before it
-                                    upright = true;
-                                    float along = (ax * gx + ay * gy) / fall; // these walls have the directions of the outer ones
-                                    float across = (ay * gx - ax * gy) / fall;
-                                    boolean same = TornadoMath.abs(along) > TornadoMath.abs(across);
-                                    float to = (same ? along : across) < 0f ? -1f : 1f;
-                                    float bx = same ? gx * to : -gy * to;
-                                    gy = same ? gy * to : gx * to;
-                                    gx = bx;
-                                    eaves = TornadoMath.max(high, bits(things, 0, 0, cx - 1.6f * gx, cy + 1.6f * gy));
-                                }
-                            }
-                            boolean between = then && !upright && above < high - 0.9f; // a wall that stands above the house next to it
-                            if (between) {
-                                boolean along = TornadoMath.abs(dx) > TornadoMath.abs(dy);
-                                gx = along ? (dx > 0f ? -1f : 1f) : 0f;
-                                gy = along ? 0f : (dy > 0f ? -1f : 1f);
-                            }
-                            int look = (thing >> 27) & 7;
-                            int house = (olds.get(CELLS + cell) >> 20) & 4095;
-                            float plot = then ? part((plan < 3 ? (old >> (8 * plan)) & 255 : (olds.get(2 * CELLS + cell) >> (8 * (plan - 3))) & 255) * 0.37f + 0.11f) : (house >> 6) / 64f;
-                            int skin = then ? oldWall(plan, eaves, plot) : TornadoMath.max(0, (house & 63) - 1);
+                            int r0 = roof * ROOF;
+                            float is = stands(view, forms, t0, layer, roof);
+                            float above = z - forms.get(r0 + 12);
+                            float eaves = forms.get(r0 + 8) * is;
+                            int name = (int) forms.get(r0 + 10);
+                            float plot = (name & 63) / 64f;
+                            int look = name >> 6;
+                            int skin = then ? oldWall(plan, forms.get(r0 + 8), plot) : TornadoMath.max(0, (int) forms.get(r0 + 9) - 1);
                             if (kind == GONE) {
                                 skin = plot > 0.5f ? 14 : 1;
                             }
                             float lr;
                             float lg;
                             float lb;
-                            if (upright || between) {
-                                nx = gx;
-                                ny = gy;
+                            if (wall >= 0) {
+                                int w = shapes.get(2) + wall * WALL;
+                                float ax = forms.get(w);
+                                float ay = forms.get(w + 1);
+                                float bx = forms.get(w + 2) - ax;
+                                float by = forms.get(w + 3) - ay;
+                                float size = bx * bx + by * by;
+                                one = 1f / TornadoMath.sqrt(size);
+                                nx = -by * one; // looks away from the house, to where the ray comes from
+                                ny = -bx * one;
                                 nz = 0f;
+                                if (nx * dx + ny * dy > 0f) {
+                                    nx = -nx;
+                                    ny = -ny;
+                                }
                                 wallish = 1f;
-                                float u = -x * gy + y * gx + 5000f;
-                                float v = TornadoMath.max(0f, above);
-                                float facing = TornadoMath.abs(dx * gx + dy * gy);
-                                int color = between ? blank(u, v, plot, pixel) : skin(walls, skin, u, v, eaves, pixel * (0.6f + 0.4f / TornadoMath.max(0.15f, facing)), then);
-                                float tone = between ? 1f : 0.64f * (0.84f + 0.3f * plot) * (then && plan > 0 ? 0.85f : 1f);
-                                tone *= 1f + (1f - smooth(0.006f, 0.03f, pixel)) * 0.35f * (noise(u * 47f, v * 47f) - 0.5f); // stone and brick are rough
+                                float run = forms.get(w + 6);
+                                float u = mix(forms.get(w + 4), forms.get(w + 5), clamp(((cx - ax) * bx + (cy - ay) * by) / size));
+                                if ((bx * -ny - by * nx) * (forms.get(w + 5) - forms.get(w + 4)) < 0f) { // always from left to right
+                                    u = run - u;
+                                }
+                                float v = TornadoMath.max(0f, above) / TornadoMath.max(0.05f, is);
+                                eaves = forms.get(r0 + 8);
+                                float facing = TornadoMath.abs(dx * nx + dy * ny);
+                                float step = before > 0 && stands(view, forms, t0, layer, before) > 0.5f ? eaves - over(forms, before, cx, cy) + forms.get(r0 + 12) - forms.get(before * ROOF + 12) : NEVER;
+                                float bay = walls.get(skin * FACTS) / 1000f / walls.get(skin * FACTS + 5);
+                                boolean blank = then && step < NEVER; // a wall that stands above the house next to it
+                                boolean leaning = !then && forms.get(r0 + 11) - eaves > 4.5f; // a high wall under a sloping edge has storeys up to the edge
+                                boolean simple = !blank && ((v > eaves + 0.05f && !leaning) || step < TornadoMath.min(4.5f, walls.get(skin * FACTS + 3) / 1000f + 0.6f * walls.get(skin * FACTS + 2) / 1000f));
+                                float stretch = stretched(walls, skin, forms.get(r0 + 16));
+                                float along = run < 0.55f * bay ? u - 0.5f * run + walls.get(skin * FACTS) / 1000f : fitted(walls, skin, u, run); // a narrow wall is only a pier
+                                int color = blank ? blank(u + 5000f, v, plot, pixel) : (simple ? plain(walls, skin) : skin(walls, skin, along, v / stretch, leaning ? NEVER : eaves / stretch, pixel * (0.6f + 0.4f / TornadoMath.max(0.15f, facing))));
+                                float tone = blank ? 1f : 0.64f * (0.84f + 0.3f * plot) * (then && plan > 0 ? 0.85f : 1f);
+                                if (simple) { // rows of stone or lead
+                                    float row = TornadoMath.floor(v / 0.34f);
+                                    float seam = 1f - band(part(v / 0.34f), 0.04f, 0.96f, 0.06f) * band(part(u / 0.8f + 0.5f * part(row * 0.5f)), 0.015f, 0.985f, 0.025f);
+                                    tone *= 1f - (1f - smooth(0.03f, 0.14f, pixel)) * (0.35f * seam - 0.16f * (hash((int) TornadoMath.floor(u / 0.8f + 0.5f * part(row * 0.5f)) + 700, (int) row + 700) - 0.5f));
+                                }
+                                tone *= 1f + (1f - smooth(0.006f, 0.03f, pixel)) * 0.35f * (noise(u * 47f + 5000f, v * 47f) - 0.5f); // stone and brick are rough
                                 lr = open(color, 16) * tone;
                                 lg = open(color, 8) * tone;
                                 lb = open(color, 0) * tone;
-                                float pane = between ? 0f : ((color >> 24) & 255) / 255f;
-                                mirror = pane * real * (0.06f + 0.7f * TornadoMath.pow(1f - facing, 3f)) * (1f - smooth(0.4f, 1.6f, pixel));
-                                shine = between ? 0f : pane * lit(walls, skin, u, v, plot) * night * 0.9f * lights;
-                            } else {
-                                if (then) {
-                                    float slope = high - eaves > 3.1f ? 0f : 0.8f;
-                                    one = 1f / TornadoMath.sqrt(1f + slope * slope);
-                                    nx = gx * slope * one;
-                                    ny = gy * slope * one;
-                                    nz = one;
-                                } else {
-                                    float hx = (bits(things, 0, 0, cx - 1f, cy) - bits(things, 0, 0, cx + 1f, cy)) / 2f;
-                                    float hy = (bits(things, 0, 0, cx, cy + 1f) - bits(things, 0, 0, cx, cy - 1f)) / 2f;
-                                    one = 1f / TornadoMath.sqrt(1f + TornadoMath.min(4f, hx * hx + hy * hy));
-                                    nx = TornadoMath.max(-1.4f, TornadoMath.min(1.4f, hx)) * one;
-                                    ny = TornadoMath.max(-1.4f, TornadoMath.min(1.4f, hy)) * one;
-                                    nz = one;
+                                if (simple && before > 0) { // lift houses and low steps on a roof are often covered with lead or slate
+                                    lr = mix(lr, 0.13f, 0.6f);
+                                    lg = mix(lg, 0.13f, 0.6f);
+                                    lb = mix(lb, 0.135f, 0.6f);
                                 }
+                                float pane = blank || simple ? 0f : ((color >> 24) & 255) / 255f;
+                                mirror = pane * real * (0.06f + 0.7f * TornadoMath.pow(1f - facing, 3f)) * (1f - smooth(0.4f, 1.6f, pixel));
+                                shine = pane * lit(walls, skin, along, v / stretch, plot) * night * 0.9f * lights;
+                            } else {
+                                // which side of the roof it is
+                                float rx = cx - forms.get(r0 + 3);
+                                float ry = cy - forms.get(r0 + 4);
+                                int side = 0;
+                                int many = planes(forms, r0);
+                                for (int k = 1; k < many; k++) {
+                                    side = plane(forms, r0, k, rx, ry, 1f) < plane(forms, r0, side, rx, ry, 1f) ? k : side;
+                                }
+                                nx = -is * plane(forms, r0, side, 1f, 0f, 0f);
+                                ny = is * plane(forms, r0, side, 0f, 1f, 0f);
+                                one = 1f / TornadoMath.sqrt(1f + nx * nx + ny * ny);
+                                nx *= one;
+                                ny *= one;
+                                nz = one;
                                 float tone = 0.75f + 0.5f * plot;
                                 float slate = then ? 0.115f : (look == 3 || look == 4 || look == 7 ? 0.22f : 0.12f);
                                 if (nz > 0.96f) { // flat: gravel and felt
                                     tone *= 0.8f + 0.4f * noise(x * 0.6f + 3000f, y * 0.6f + 3000f) + 0.25f * (1f - smooth(0.03f, 0.15f, pixel)) * (noise(x * 9f + 3000f, y * 9f + 3000f) - 0.5f);
+                                    float stone = then ? 0f : clamp((0.25f - brim(view, shapes, forms, t0, layer, roof, cx, cy)) / TornadoMath.max(0.02f, pixel) + 0.5f) * (1f - smooth(0.25f, 0.8f, pixel));
+                                    tone = mix(tone, 0.26f / slate, stone);
                                 } else { // slates in rows
                                     float row = z / 0.16f;
                                     float close = 1f - smooth(0.03f, 0.12f, pixel);
@@ -927,47 +1170,47 @@ final class City {
                     } else {
                         float cx = (x + FAR * CELL / 2f) / CELL;
                         float cy = (FAR * CELL / 2f - y) / CELL;
-                        int place = day > 0f ? place(cx, cy) : -1;
-                        float e = place < 0 ? 1f : 2.5f / CELL;
+                        float e = 1f;
                         nx = (land(far, cx - e, cy, day) - land(far, cx + e, cy, day)) / (2f * CELL * e);
                         ny = (land(far, cx, cy + e, day) - land(far, cx, cy - e, day)) / (2f * CELL * e);
-                        one = 1f / TornadoMath.sqrt(1f + nx * nx + ny * ny);
-                        nx *= one;
-                        ny *= one;
-                        nz = one;
-                        white = mix(1f, maps(view, t0, farPhoto, FAR, 0, cx, cy), 0.3f);
-                        float paper = mix(1f, 0.3f, built);
-                        r = mix(mix(0.035f, 0.80f, white) * paper, photo(farPhoto, FAR * FAR, FAR, cx, cy, 16) * 0.8f + 0.09f, day);
-                        g = mix(mix(0.026f, 0.72f, white) * paper, photo(farPhoto, FAR * FAR, FAR, cx, cy, 8) * 0.8f + 0.095f, day);
-                        b = mix(mix(0.020f, 0.55f, white) * paper, photo(farPhoto, FAR * FAR, FAR, cx, cy, 0) * 0.8f + 0.075f, day);
-                        shine = night * day * (hash((int) (cx * 3f), (int) (cy * 3f)) > 0.93f ? 0.35f : 0.01f);
-                        if (place >= 0) {
-                            int from = 2 * FAR * FAR + place * AROUND * AROUND;
-                            float ax = insideX(place, cx);
-                            float ay = insideY(place, cy);
-                            float steep = smooth(0.75f, 0.45f, nz) * (place == 2 ? 1f : 0.6f);
-                            r = mix(r, mix(photo(farPhoto, from, AROUND, ax, ay, 16) * 1.1f, place == 2 ? 0.30f : 0.42f, steep), day);
-                            g = mix(g, mix(photo(farPhoto, from, AROUND, ax, ay, 8) * 1.1f, place == 2 ? 0.19f : 0.42f, steep), day);
-                            b = mix(b, mix(photo(farPhoto, from, AROUND, ax, ay, 0) * 1.1f, place == 2 ? 0.14f : 0.43f, steep), day);
-                            shine = night * day * steep * (hash((int) (ax / 3f), (int) (ay / 3f)) > 0.6f ? 0.5f : 0.02f);
-                            if (nx * lx + ny * ly + nz * lz > 0f && beyond(far, x + nx, y + ny, z + nz, lx, ly, lz, 1f, 150f, day) > 0f) {
-                                nx = 0f; // in the shadow
-                                ny = 0f;
+                        nz = 1f;
+                        float inX = cx + 0.02f * dx; // a little further, one is in the house
+                        float inY = cy - 0.02f * dy;
+                        boolean house = day > 0f && block(far, inX, inY) > 0f;
+                        if (house) {
+                            nx = 0f;
+                            ny = 0f;
+                            if (z < height(far, 0, FAR, cx, cy) + block(far, inX, inY) * day - 0.4f) { // a wall: the side of the cell where the ray came in
+                                float sideX = dx > 0f ? part(inX) : 1f - part(inX);
+                                float sideY = dy < 0f ? part(inY) : 1f - part(inY);
+                                boolean east = sideX * TornadoMath.abs(dy) < sideY * TornadoMath.abs(dx);
+                                nx = east ? (dx > 0f ? -1f : 1f) : 0f;
+                                ny = east ? 0f : (dy > 0f ? -1f : 1f);
                                 nz = 0f;
                             }
                         }
+                        one = 1f / TornadoMath.sqrt(nz * nz + nx * nx + ny * ny);
+                        nx *= one;
+                        ny *= one;
+                        nz *= one;
+                        white = mix(1f, maps(view, t0, farPhoto, FAR, 0, cx, cy), 0.3f);
+                        float paper = mix(1f, 0.3f, built);
+                        r = mix(mix(0.035f, 0.80f, white) * paper, calm(photo(farPhoto, FAR * FAR, FAR, cx, cy, 16)) + 0.072f, day);
+                        g = mix(mix(0.026f, 0.72f, white) * paper, calm(photo(farPhoto, FAR * FAR, FAR, cx, cy, 8)) + 0.076f, day);
+                        b = mix(mix(0.020f, 0.55f, white) * paper, calm(photo(farPhoto, FAR * FAR, FAR, cx, cy, 0)) + 0.060f, day);
+                        shine = night * day * (hash((int) (cx * 3f), (int) (cy * 3f)) > 0.93f ? 0.35f : 0.01f);
                     }
                     float sun = TornadoMath.max(0f, nx * lx + ny * ly + nz * lz);
-                    if (near == 1 && sun > 0f && night < 0.95f) {
+                    if (near > 0 && sun > 0f && night < 0.95f) {
                         float lift = 0.08f + 0.0008f * (way + t);
-                        if (march(view, small, big, ground, things, olds, photo, t0, x + nx * lift, y + ny * lift, z + nz * lift + 0.02f, lx, ly, lz, 0.05f, 900f, 0.006f) > 0f) {
+                        if (march(view, k0, high, ground, things, shapes, forms, photo, light, id, t0, x + nx * lift, y + ny * lift, z + nz * lift + 0.02f, lx, ly, lz, 0.05f, 900f) > 0f) {
                             sun = 0f;
                         }
                     }
                     // close to walls less of the sky is seen
                     float dim = 1f;
                     if (near == 1 && kind != TREE) {
-                        float away = kind == GROUND ? TornadoMath.max(0f, gap(view, photo, t0, x + HALF, HALF - y)) : (wallish > 0f ? 2.5f + 0.8f * (z - floor) : 8f);
+                        float away = kind == GROUND && k0 >= 0 ? 7f : kind == GROUND ? TornadoMath.max(0f, gap(view, photo, t0, x + HALF, HALF - y)) : (wallish > 0f ? 2.5f + 0.8f * (z - floor) : 8f);
                         dim = 0.55f + 0.45f * clamp(away / 7f);
                     }
                     float gloom = mix(1f, 0.85f, smokeOf(built, now)); // little sun comes through the smoke
@@ -976,7 +1219,7 @@ final class City {
                     r *= mix(0.40f * sky + 0.80f * sun, 0.36f * sky + 1.45f * sun, real);
                     g *= mix(0.39f * sky + 0.78f * sun, 0.41f * sky + 1.33f * sun, real);
                     b *= mix(0.41f * sky + 0.72f * sun, 0.52f * sky + 1.12f * sun, real);
-                    float lamp = lights * night * real * 1.1f * TornadoMath.exp(-TornadoMath.max(0f, z - floor) / 7f) * (near == 1 ? 1f : 0f);
+                    float lamp = lights * night * real * 1.1f * TornadoMath.exp(-TornadoMath.max(0f, z - floor) / 7f) * (near > 0 ? 1f : 0f);
                     float dusk = mix(1f, 0.30f, night);
                     r = r * dusk * mix(1f, 0.75f, night) + r * lamp * 1.0f + shine;
                     g = g * dusk * mix(1f, 0.90f, night) + g * lamp * 0.62f + shine * 0.62f;
@@ -1047,6 +1290,66 @@ final class City {
     }
 
     /** Draws the edges in ink, adds up the pictures while nothing moves, and makes them ready for the page. */
+    static float bright(FloatArray light, int id) {
+        return TornadoMath.sqrt(clamp(0.3f * light.get(3 * id) + 0.6f * light.get(3 * id + 1) + 0.1f * light.get(3 * id + 2)));
+    }
+
+    /** Straight edges would look like stairs while the camera moves. This finds how far a step of such a stair goes, after FXAA by Timothy Lottes. @return how much of the pixel beside it to take: for the one to the right, less than 0 for the left, and for the ones below and above plus or minus one more */
+    static float stair(FloatArray light, int id) {
+        float m = bright(light, id);
+        float n = bright(light, id - WIDTH);
+        float s = bright(light, id + WIDTH);
+        float w = bright(light, id - 1);
+        float e = bright(light, id + 1);
+        float most = TornadoMath.max(m, TornadoMath.max(TornadoMath.max(n, s), TornadoMath.max(w, e)));
+        float range = most - TornadoMath.min(m, TornadoMath.min(TornadoMath.min(n, s), TornadoMath.min(w, e)));
+        float is = 0f;
+        if (range > TornadoMath.max(0.04f, 0.12f * most)) {
+            float nw = bright(light, id - WIDTH - 1);
+            float ne = bright(light, id - WIDTH + 1);
+            float sw = bright(light, id + WIDTH - 1);
+            float se = bright(light, id + WIDTH + 1);
+            boolean flat = 2f * TornadoMath.abs(n + s - 2f * m) + TornadoMath.abs(ne + se - 2f * e) + TornadoMath.abs(nw + sw - 2f * w) >= 2f * TornadoMath.abs(w + e - 2f * m) + TornadoMath.abs(nw + ne - 2f * n) + TornadoMath.abs(sw + se - 2f * s);
+            float one = flat ? n : w;
+            float two = flat ? s : e;
+            boolean first = TornadoMath.abs(one - m) >= TornadoMath.abs(two - m);
+            int across = (flat ? WIDTH : 1) * (first ? -1 : 1);
+            int along = flat ? 1 : WIDTH;
+            float half = 0.5f * (m + (first ? one : two));
+            float enough = 0.25f * TornadoMath.max(TornadoMath.abs(one - m), TornadoMath.abs(two - m));
+            int last = WIDTH * HEIGHT - WIDTH - 1;
+            float ends = 0f;
+            float best = 99f;
+            float all = 0f;
+            for (int way = -1; way <= 1; way += 2) {
+                float end = 0f;
+                int far = 0;
+                for (int i = 1; i <= 12 && TornadoMath.abs(end) < enough; i++) {
+                    int at = id + way * i * along;
+                    far = i;
+                    end = at > WIDTH && at < last ? 0.5f * (bright(light, at) + bright(light, at + across)) - half : 1f;
+                }
+                all += far;
+                if (far < best) {
+                    best = far;
+                    ends = end;
+                }
+            }
+            float part = (ends < 0f) != (m < half) ? 0.5f - best / all : 0f;
+            float soft = clamp(TornadoMath.abs((2f * (n + s + w + e) + nw + ne + sw + se) / 12f - m) / range);
+            soft = soft * soft * (3f - 2f * soft);
+            part = TornadoMath.max(part, 0.4f * soft * soft);
+            is = part > 0.01f ? (part + (flat ? 1f : 0f)) * (first ? -1f : 1f) : 0f;
+        }
+        return is;
+    }
+
+    static float shown(float light) {
+        float v = 1.22f * light;
+        float is = v < 0.6f ? v : 0.6f + 0.4f * (1f - TornadoMath.exp(-(v - 0.6f) / 0.4f)); // very bright things keep a little detail
+        return TornadoMath.sqrt(clamp(is));
+    }
+
     static void develop(KernelContext ctx, FloatArray view, FloatArray light, FloatArray depth, FloatArray sum, IntArray picture) {
         int id = ctx.globalIdx;
         if (id < WIDTH * HEIGHT) {
@@ -1065,17 +1368,35 @@ final class City {
                 }
             }
             float many = view.get(16);
+            float beside = many < 2f && x > 1 && y > 1 && x < WIDTH - 2 && y < HEIGHT - 2 ? stair(light, id) : 0f;
+            int other = id + (TornadoMath.abs(beside) >= 1f ? (beside > 0f ? WIDTH : -WIDTH) : (beside > 0f ? 1 : -1));
+            beside = TornadoMath.abs(beside) >= 1f ? TornadoMath.abs(beside) - 1f : TornadoMath.abs(beside);
             float edge = 1f - 0.24f * TornadoMath.pow((x - WIDTH / 2f) * (x - WIDTH / 2f) / (WIDTH * WIDTH / 4f) * 0.6f + (y - HEIGHT / 2f) * (y - HEIGHT / 2f) / (HEIGHT * HEIGHT / 4f) * 0.4f, 1.5f);
             int color = 0xff000000;
             for (int k = 0; k < 3; k++) {
-                float v = TornadoMath.min(4f, light.get(3 * id + k)) * (1f - line);
+                float v = TornadoMath.min(4f, light.get(3 * id + k));
+                if (beside > 0f) {
+                    v = mix(v, TornadoMath.min(4f, light.get(3 * other + k)), beside);
+                } else if (x > 0 && y > 0 && x < WIDTH - 1 && y < HEIGHT - 1) { // a little sharper
+                    float mean = 0.25f * (light.get(3 * id - 3 + k) + light.get(3 * id + 3 + k) + light.get(3 * (id - WIDTH) + k) + light.get(3 * (id + WIDTH) + k));
+                    v = TornadoMath.max(0f, v + TornadoMath.max(-0.12f * v, TornadoMath.min(0.12f * v, 0.3f * (v - mean))));
+                }
+                v = v * (1f - line);
                 float before = many > 0f ? sum.get(3 * id + k) : 0f;
                 v = (before * many + v) / (many + 1f);
                 sum.set(3 * id + k, v);
-                v = v * edge;
-                v = v < 0.6f ? v : 0.6f + 0.4f * (1f - TornadoMath.exp(-(v - 0.6f) / 0.4f)); // very bright things keep a little detail
-                int c = (int) (255f * TornadoMath.sqrt(clamp(v)) + 0.5f);
-                color |= c << (8 * k);
+            }
+            float first = shown(sum.get(3 * id) * edge);
+            float second = shown(sum.get(3 * id + 1) * edge);
+            float third = shown(sum.get(3 * id + 2) * edge);
+            float gray = 0.25f * first + 0.5f * second + 0.25f * third;
+            float most = TornadoMath.max(first, TornadoMath.max(second, third));
+            float full = (most - TornadoMath.min(first, TornadoMath.min(second, third))) / TornadoMath.max(0.02f, most);
+            float more = 1f + VIVID * TornadoMath.max(-0.25f, 1f - 1.35f * full); // pale colors gain most, strong ones do not get garish
+            for (int k = 0; k < 3; k++) {
+                float v = clamp(gray + ((k == 0 ? first : (k == 1 ? second : third)) - gray) * more);
+                v = mix(v, v * v * (3f - 2f * v), 0.22f); // a little more contrast
+                color |= (int) (255f * v + 0.5f) << (8 * k);
             }
             picture.set(id, color);
         }

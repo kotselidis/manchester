@@ -264,7 +264,7 @@ public class Show {
             begin = null;
             wanted = look;
         }
-        var w = wanted.focal() > 1200 ? look = Look.air(0, 200, 35, wanted.yaw(), 30, 1500) : wanted;
+        var w = wanted.focal() > 1. * City.WIDTH ? look = Look.air(0, 200, 35, wanted.yaw(), 30, 1500) : wanted;
         double yaw = w.yaw(), pitch = w.pitch(), x = w.x(), y = w.y(), away = w.away();
         if (wish.turn != null) {
             yaw += wish.turn[0];

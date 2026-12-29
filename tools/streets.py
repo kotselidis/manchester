@@ -1,7 +1,7 @@
 """Makes what one needs to stand in the streets: exact edges of the houses, their heights in 2002, 2020 and today, trees and roads.
 Run it after prepare.py, with the same folder."""
 import csv, heapq, io, json, os, sys, zipfile
-import numpy as np, rasterio
+import numpy as np, rasterio, shapely
 from PIL import Image, ImageDraw
 from rasterio import features
 from rasterio.transform import from_origin
@@ -27,6 +27,36 @@ def edges(mask):
     n = d.shape[0] // (K // 2)
     d = d.reshape(n, K // 2, n, K // 2).mean((1, 3))
     return np.clip(np.round(128 + 16 * d), 0, 255).astype('uint8')
+
+
+def curbs(lines):
+    """@param lines the middle of each road in meters, and how wide it is @return the same as edges, for the edge of the roads, but with 64 steps per meter. It is measured to the line itself, so that curbs are straight"""
+    area = shapely.union_all([shapely.LineString(q).buffer(wide / 2, quad_segs=12) for q, wide in lines if len(q) > 1])
+    area = area.buffer(4, quad_segs=12).buffer(-4, quad_segs=12).simplify(0.02)  # curbs go around a corner in a curve
+    rough = Image.new('1', (2 * N, 2 * N))
+    pen = ImageDraw.Draw(rough)
+    segments = []
+    for g in getattr(area, 'geoms', [area]):
+        for i, ring in enumerate([g.exterior, *g.interiors]):
+            q = np.array(ring.coords)
+            pen.polygon([(2 * x - 0.5, 2 * y - 0.5) for x, y in q], fill=0 if i else 1)
+            segments.append(np.stack([q[:-1], q[1:]], 1))
+    rough, tree = np.array(rough), shapely.STRtree(shapely.linestrings(np.concatenate(segments)))
+    d = (nd.distance_transform_edt(~rough) - nd.distance_transform_edt(rough)).astype('f4') / 2
+    y, x = np.nonzero(np.abs(d) < 3)
+    points = shapely.points(x / 2 + 0.25, y / 2 + 0.25)
+    (at, _), far = tree.query_nearest(points, all_matches=False, return_distance=True)
+    shapely.prepare(area)
+    d[y[at], x[at]] = np.where(shapely.contains(area, points[at]), -far, far)
+    return np.clip(np.round(128 + 64 * d), 0, 255).astype('uint8')
+
+
+def middle(s, t):
+    """@return the middle lines of a road of the map with their width in meters"""
+    if t.get('highway') not in ROADS or t.get('tunnel') == 'yes':
+        return []
+    lanes = number(t.get('lanes', ''))
+    return [([(x / 2, y / 2) for x, y in ring], max(ROADS[t['highway']], 3.1 * lanes if lanes else 0)) for ring, _ in p.outlines(s)]
 
 
 def straight(mask, tolerance, least):
@@ -135,8 +165,8 @@ def main():
     shapes = json.loads(p.fetch('osm.json', ''))['elements']
     then, between = flight(2002) - ground, {y: flight(y) - ground for y in (2013, 2015)}
     river = Image.new('1', (N, N))
-    water, roads, fine = ImageDraw.Draw(river), Image.new('1', (N * K, N * K)), Image.new('1', (N * K, N * K))
-    road, pen = ImageDraw.Draw(roads), ImageDraw.Draw(fine)
+    water, roads, fine = ImageDraw.Draw(river), [], Image.new('1', (N * K, N * K))
+    pen = ImageDraw.Draw(fine)
     new = Image.new('1', (N * K, N * K))
     names, later, styles, came = [], np.zeros((N, N), 'f4'), np.zeros((N, N), 'uint8'), np.zeros((N, N), 'uint8')
     count = dict(before=0, after=0, new=0, guessed=0)
@@ -147,13 +177,7 @@ def main():
             for ring, outer in p.outlines(s):
                 if len(ring) > 3:
                     water.polygon([(x / 2, y / 2) for x, y in ring], fill=1 if outer else 0)
-        if t.get('highway') in ROADS and t.get('tunnel') != 'yes':
-            lanes = number(t.get('lanes', ''))
-            wide = max(ROADS[t['highway']], 3.1 * lanes if lanes else 0)
-            for ring, _ in p.outlines(s):
-                road.line([(x * K / 2, y * K / 2) for x, y in ring], fill=1, width=round(wide * K), joint='curve')
-                for x, y in ring:
-                    road.ellipse([(x - wide) * K / 2, (y - wide) * K / 2, (x + wide) * K / 2, (y + wide) * K / 2], fill=1)
+        roads += middle(s, t)
         if t.get('highway') in (*ROADS, 'pedestrian', 'service') and t.get('name'):
             for ring, _ in p.outlines(s):
                 names.append([t['name'], [[round(x / 2 - HALF), round(HALF - y / 2)] for x, y in ring]])
@@ -265,7 +289,7 @@ def main():
         sides.append(edges(exact))
     save('walls', *walls)
     save('edges_old', *sides, edges(straight(gone, 1.4, 60)))
-    save('edges_now', edges(mask), edges(fresh), edges(np.repeat(np.repeat(tree, K, 0), K, 1)), edges(np.array(roads)))
+    save('edges_now', edges(mask), edges(fresh), edges(np.repeat(np.repeat(tree, K, 0), K, 1)), curbs(roads))
     names = [q for q in names if any(abs(x) < HALF and abs(y) < HALF for x, y in q[1])]
     json.dump(names, open(f'{OUT}/streets.json', 'w'), separators=(',', ':'), ensure_ascii=False)
     for f in ('roofs', 'kinds', 'was', 'later', 'times', 'walls', 'edges_old', 'edges_now'):

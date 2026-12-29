@@ -2,6 +2,7 @@ package demo.city;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.util.Arrays;
 import java.util.List;
 import uk.ac.manchester.tornado.api.GridScheduler;
 import uk.ac.manchester.tornado.api.KernelContext;
@@ -23,30 +24,30 @@ final class Painter implements AutoCloseable {
     private final IntArray picture = new IntArray(PIXELS);
     private final TornadoExecutionPlan plan;
     private Scene before;
-    private boolean built; // the heights of both times are on the GPU
+    private final float[][] built = new float[2][]; // of which times the heights are on the GPU
     private int pictures;
     private byte[] ready;
 
     Painter() {
-        var top = new FloatArray(2 * City.CELLS);
-        var small = new FloatArray(2 * City.SMALL * City.SMALL);
-        var big = new FloatArray(2 * City.BIG * City.BIG);
+        var high = new FloatArray(City.HIGH);
+        IntArray shapes = land.shapes().cells();
+        FloatArray forms = land.shapes().forms();
         var light = new FloatArray(3 * PIXELS);
         var depth = new FloatArray(PIXELS);
         var sum = new FloatArray(3 * PIXELS);
         var graph = new TaskGraph("city")
-                .transferToDevice(DataTransferMode.FIRST_EXECUTION, land.ground(), land.things(), land.olds(), land.photo(), land.walls(), land.far(), land.farPhoto(), land.sheet(), top, small, big, light, depth, sum)
+                .transferToDevice(DataTransferMode.FIRST_EXECUTION, land.ground(), land.things(), shapes, forms, land.photo(), land.walls(), land.far(), land.farPhoto(), land.sheet(), high, light, depth, sum)
                 .transferToDevice(DataTransferMode.EVERY_EXECUTION, view)
-                .task("build", City::build, new KernelContext(), view, land.ground(), land.things(), land.olds(), top)
-                .task("small", City::highest, new KernelContext(), view, top, small, City.SIDE, City.SMALL, 8)
-                .task("big", City::highest, new KernelContext(), view, small, big, City.SMALL, City.BIG, 8)
-                .task("draw", City::draw, new KernelContext(), view, small, big, land.ground(), land.things(), land.olds(), land.photo(), land.walls(), land.far(), land.farPhoto(), land.sheet(), light, depth)
+                .task("build", City::build, new KernelContext(), view, land.ground(), land.things(), shapes, forms, high)
+                .task("small", City::highest, new KernelContext(), view, high, 0, City.BLOCKS, City.SIDE, City.SMALL, 8)
+                .task("big", City::highest, new KernelContext(), view, high, City.BLOCKS, City.HUGE, City.SMALL, City.BIG, 8)
+                .task("draw", City::draw, new KernelContext(), view, high, land.ground(), land.things(), shapes, forms, land.photo(), land.walls(), land.far(), land.farPhoto(), land.sheet(), light, depth)
                 .task("develop", City::develop, new KernelContext(), view, light, depth, sum, picture)
                 .transferToHost(DataTransferMode.EVERY_EXECUTION, picture);
         var grids = new GridScheduler();
-        threads(grids, "city.build", 2 * City.CELLS);
-        threads(grids, "city.small", 2 * City.SMALL * City.SMALL);
-        threads(grids, "city.big", 2 * City.BIG * City.BIG);
+        threads(grids, "city.build", 3 * City.CELLS);
+        threads(grids, "city.small", 3 * City.SMALL * City.SMALL);
+        threads(grids, "city.big", 3 * City.BIG * City.BIG);
         for (String task : List.of("draw", "develop")) {
             threads(grids, "city." + task, PIXELS);
         }
@@ -69,11 +70,14 @@ final class Painter implements AutoCloseable {
         before = now;
         double[] eye = now.look().eye();
         float[] numbers = now.view(ground(eye[0], eye[1]) + (now.look().away() < 10 ? 0.5 : 1.6), pictures);
-        numbers[City.STILL] = 1;
-        for (int i = City.TIME; i < numbers.length; i++) {
-            numbers[City.STILL] = built && numbers[i] == view.get(i) ? numbers[City.STILL] : 0;
+        numbers[City.AGAIN] = built[0] == null ? 7 : 0; // which heights the GPU has to make again: those of the time, of the other time, and of the places outside
+        for (int i = 0; i < 2; i++) {
+            float[] time = Arrays.copyOfRange(numbers, i == 0 ? City.TIME : City.OTHER, i == 0 ? City.OTHER : City.VIEW);
+            if (!Arrays.equals(time, built[i]) && (built[i] == null || i == 0 || numbers[City.WINDOW] > 0)) {
+                numbers[City.AGAIN] = (int) numbers[City.AGAIN] | 1 << i;
+                built[i] = time;
+            }
         }
-        built = true;
         for (int i = 0; i < numbers.length; i++) {
             view.set(i, numbers[i]);
         }
@@ -98,8 +102,7 @@ final class Painter implements AutoCloseable {
 
     /** How high something stands in a place, in one of the two times of the last picture. */
     double standing(double x, double y, int time) {
-        float all = City.standing(view, land.things(), land.olds(), land.photo(), time, (float) (x + City.SIDE / 2.0), (float) (City.SIDE / 2.0 - y));
-        return all - 1000 * (int) (all / 1000);
+        return City.standing(view, land.ground(), land.shapes().cells(), land.shapes().forms(), time, (float) (x + City.SIDE / 2.0), (float) (City.SIDE / 2.0 - y));
     }
 
     static String gpu() {

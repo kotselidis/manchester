@@ -1,4 +1,4 @@
-"""Chooses a wall for each house of today, from tools/walls.csv: src/main/resources/data/houses.png. In a cell: the number of the wall, from 1 (6 bits), and a number for the house (6 bits).
+"""Chooses a wall for each house of today, from tools/walls.csv: src/main/resources/data/houses.png. In a cell: the number of the wall, from 1 (7 bits), and a number for the house (6 bits).
 A few buildings have a wall that was made after a photo of them. For all others it is a guess: from their material, year, use and height, if the map or the laser knows them.
 Needs what tools/prepare.py needs, and the same folder for downloads as the first argument."""
 import csv, json, os
@@ -12,7 +12,7 @@ N = p.N
 WALLS = [r['name'] for r in csv.DictReader(open(os.path.join(HERE, 'walls.csv')))]
 OURS = {'Manchester Town Hall': 'townhall', 'Town Hall Extension': 'extension', 'Manchester Central Library': 'library', 'Midland Hotel': 'midland', 'Radisson': 'freetrade', 'Royal Exchange': 'exchange', 'Corn Exchange': 'cornex',
         'Asia House': 'asia', 'Manchester Cathedral': 'cathedral', 'The Britannia Hotel': 'watts'}
-OTHERS = {'Manchester Art Gallery': 'white1', 'Beetham Tower': 'glass2', 'Great Northern': 'brick2', 'John Rylands Library': 'terra2'}  # no photo of these made a good wall
+PHOTOS = {i: r['wall'] for r in csv.DictReader(open(os.path.join(HERE, 'replicas.csv'))) for i in r['osm'].split()}  # which building of OpenStreetMap has the wall of which photo
 WAREHOUSE = ['brick1', 'brick2', 'terra1', 'terra2', 'brick1', 'stone1', 'stone2']
 
 
@@ -75,15 +75,13 @@ def main():
         new = late[box][m].max()
         step = int(code[box][m].max())
         year = 2022 if new > 0 else step + 1765 if step > 2 else 1700 if step else p.year_of(t.get('start_date', '')) or 0
-        name = OURS.get(t.get('name')) or OURS.get(t.get('addr:housename'))
+        name = PHOTOS.get(s['type'][0] + str(s['id'])) or OURS.get(t.get('name')) or OURS.get(t.get('addr:housename'))
         if name in WALLS:
             wall = name
             found[name] = found.get(name, 0) + int(m.sum())
-        elif t.get('name') in OTHERS:
-            wall = OTHERS[t['name']]
         else:
             wall = r.choice(walls(t, max(new, float(np.median(high[box][m]))), year))
-        house = int(r.integers(64)) << 6
+        house = int(r.integers(64)) << 7
         out[box][m] = WALLS.index(wall) + 1 | house
         if wall == 'freetrade':  # a tower of 2004 stands behind the old front
             out[box][m & (high[box] > 25)] = WALLS.index('sixty2') + 1 | house
@@ -92,4 +90,5 @@ def main():
     Image.fromarray(out[tuple(at)]).save(f'{p.OUT}/houses.png', optimize=True)
 
 
-main()
+if __name__ == '__main__':
+    main()
