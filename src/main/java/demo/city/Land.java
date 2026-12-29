@@ -1,0 +1,203 @@
+package demo.city;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import javax.imageio.ImageIO;
+import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
+import uk.ac.manchester.tornado.api.types.arrays.IntArray;
+
+/** What is known about the city: measured heights, the outlines of the houses, three old maps, a map of today, and a painting. A second picture follows the first in the same array. tools/prepare.py and tools/streets.py made the files. */
+record Land(FloatArray ground, IntArray things, IntArray olds, IntArray photo, IntArray walls, FloatArray far, IntArray farPhoto, IntArray sheet, List<Dated> dated) {
+
+    /** A building of today whose year is known. @param x, y meters from the middle @param high meters */
+    record Dated(int year, String name, int x, int y, int high) {
+    }
+
+    /** @return meters from the ground to the roof in the middle of a building, or half its height if there is a yard */
+    double roof(Dated d) {
+        int x = Math.clamp(d.x + City.SIDE / 2, 0, City.SIDE - 1), y = Math.clamp(City.SIDE / 2 - d.y, 0, City.SIDE - 1);
+        double high = (things.get(y * City.SIDE + x) & 1023) / 4.0;
+        return high > 3 ? high : d.high / 2.0;
+    }
+
+    static Land read() {
+        return new Land(heights("ground.png"), allThings(), allOlds(), maps(), painted(), heights("farground.png", "far.png", "around.png"), colors("farmaps.jpg", "far.jpg", "around.jpg"), colors("wyld.jpg"), rows());
+    }
+
+    private static BufferedImage image(String name) {
+        try (var in = Land.class.getResourceAsStream("/data/" + name)) {
+            return ImageIO.read(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** All the numbers of one band of a picture. */
+    private static int[] band(String name, int band) {
+        var raster = image(name).getRaster();
+        return raster.getSamples(0, 0, raster.getWidth(), raster.getHeight(), band, (int[]) null);
+    }
+
+    private static FloatArray heights(String... names) {
+        FloatArray all = null;
+        int from = 0;
+        for (int n = 0; n < names.length; n++) {
+            int[] one = band(names[n], 0);
+            all = all == null ? new FloatArray(names.length == 3 ? 2 * one.length + 3 * City.AROUND * City.AROUND : names.length * one.length) : all;
+            for (int i = 0; i < one.length; i++) {
+                all.set(from + i, one[i] / 50f);
+            }
+            from += one.length;
+        }
+        return all;
+    }
+
+    /** Red, green, blue: one picture after the other. */
+    private static IntArray colors(String... names) {
+        IntArray all = null;
+        int from = 0;
+        for (int n = 0; n < names.length; n++) {
+            var image = image(names[n]);
+            int w = image.getWidth(), h = image.getHeight();
+            all = all == null ? new IntArray(names.length == 3 ? 2 * w * h + 3 * City.AROUND * City.AROUND : names.length * w * h) : all;
+            var row = new int[w];
+            for (int y = 0; y < h; y++) {
+                image.getRGB(0, y, w, 1, row, 0, w);
+                for (int x = 0; x < w; x++) {
+                    all.set(from + y * w + x, row[x] & 0xffffff);
+                }
+            }
+            from += w * h;
+        }
+        return all;
+    }
+
+    /** First the three old maps, one in each color, then the map of today, then the edges of the houses and the directions of their walls. */
+    private static IntArray maps() {
+        int size = City.PHOTO * City.PHOTO;
+        var all = new IntArray(6 * size);
+        var today = image("today.jpg");
+        var row = new int[City.PHOTO];
+        for (int y = 0; y < City.PHOTO; y++) {
+            today.getRGB(0, y, City.PHOTO, 1, row, 0, City.PHOTO);
+            for (int x = 0; x < City.PHOTO; x++) {
+                all.set(size + y * City.PHOTO + x, row[x] & 0xffffff);
+            }
+        }
+        int shift = 16;
+        for (String name : List.of("map1650.jpg", "map1809.jpg", "map1850.jpg")) {
+            into(all, 0, shift, band(name, 0));
+            shift -= 8;
+        }
+        into(all, 0, 24, band("map1889.jpg", 0));
+        into(all, size, 24, band("map1955.jpg", 0));
+        int from = 2 * size;
+        for (String name : List.of("edges_old.png", "edges_now.png", "edges_then.png", "angles.png")) {
+            var raster = image(name).getRaster();
+            for (int k = 0; k < 4; k++) {
+                into(all, from, 8 * k, raster.getSamples(0, 0, City.PHOTO, City.PHOTO, k, (int[]) null));
+            }
+            from += size;
+        }
+        return all;
+    }
+
+    private static void into(IntArray all, int from, int shift, int[] numbers) {
+        for (int i = 0; i < numbers.length; i++) {
+            all.set(from + i, all.get(from + i) | numbers[i] << shift);
+        }
+    }
+
+    /** What is in the numbers stands in City. */
+    private static IntArray allThings() {
+        int[] high = band("roofs.png", 0), far = band("kinds.png", 0), year = band("kinds.png", 1), house = band("kinds.png", 2), look = band("times.png", 1);
+        var all = new IntArray(high.length);
+        for (int i = 0; i < high.length; i++) {
+            all.set(i, high[i] | far[i] << 10 | year[i] << 18 | (house[i] & 1) << 26 | look[i] << 27);
+        }
+        return all;
+    }
+
+    private static IntArray allOlds() {
+        int[] was = band("was.png", 0), later = band("later.png", 0);
+        var all = new IntArray(3 * was.length);
+        for (int k = 0; k < 3; k++) {
+            into(all, 0, 8 * k, band("walls.png", k));
+        }
+        into(all, 0, 24, band("times.png", 0));
+        into(all, was.length, 0, was);
+        into(all, was.length, 10, later);
+        into(all, was.length, 20, band("houses.png", 0));
+        into(all, 2 * was.length, 0, band("walls_then.png", 0));
+        into(all, 2 * was.length, 8, band("walls_then.png", 1));
+        return all;
+    }
+
+    /** Pictures of walls, each in five sizes, with the light in its windows at night behind the colors. Before them stands how wide the picture is, how high the ground floor, a storey and the crown are, in millimeters, how many storeys there are, and how many windows beside each other. */
+    private static IntArray painted() {
+        var rows = lines("walls/walls.csv");
+        var all = new IntArray(City.WALLS * City.FACTS + rows.size() * City.wallSize());
+        for (int k = 0; k < rows.size(); k++) {
+            String[] row = rows.get(k).split(",");
+            for (int i = 0; i < 4; i++) {
+                all.set(k * City.FACTS + i, (int) Math.round(1000 * Double.parseDouble(row[1 + i])));
+            }
+            all.set(k * City.FACTS + 4, Integer.parseInt(row[5]));
+            all.set(k * City.FACTS + 5, Integer.parseInt(row[6]));
+            int w = City.WALL_W, h = City.WALL_H, at = City.WALLS * City.FACTS + k * City.wallSize();
+            int[] now = image("walls/" + row[0] + ".jpg").getRGB(0, 0, w, h, null, 0, w), night = band("walls/" + row[0] + "_night.jpg", 0);
+            for (int i = 0; i < now.length; i++) {
+                now[i] = now[i] & 0xffffff | night[i] << 24;
+            }
+            for (int level = 0; level < City.LEVELS; level++) {
+                for (int i = 0; i < now.length; i++) {
+                    all.set(at + i, now[i]);
+                }
+                at += now.length;
+                now = half(now, w, h);
+                w /= 2;
+                h /= 2;
+            }
+        }
+        return all;
+    }
+
+    private static int[] half(int[] from, int w, int h) {
+        var to = new int[from.length / 4];
+        for (int i = 0; i < to.length; i++) {
+            int at = i / (w / 2) * 2 * w + i % (w / 2) * 2;
+            for (int shift = 0; shift < 32; shift += 8) {
+                int sum = (from[at] >>> shift & 255) + (from[at + 1] >>> shift & 255) + (from[at + w] >>> shift & 255) + (from[at + w + 1] >>> shift & 255);
+                to[i] |= (sum + 2) / 4 << shift;
+            }
+        }
+        return to;
+    }
+
+    private static List<String> lines(String name) {
+        try (var in = Land.class.getResourceAsStream("/data/" + name)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().skip(1).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static List<Dated> rows() {
+        return lines("dated.csv").stream().map(Land::row).toList();
+    }
+
+    /** A name can have commas, and then stands in quotes. */
+    private static Dated row(String line) {
+        int a = line.indexOf(','), c = line.length();
+        var last = new int[3];
+        for (int k = 2; k >= 0; k--) {
+            int before = line.lastIndexOf(',', c - 1);
+            last[k] = Integer.parseInt(line.substring(before + 1, c).strip());
+            c = before;
+        }
+        return new Dated(Integer.parseInt(line.substring(0, a)), line.substring(a + 1, c).replace("\"", ""), last[0], last[1], last[2]);
+    }
+}

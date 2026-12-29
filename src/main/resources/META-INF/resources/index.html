@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manchester since 1650</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="paper">
+<canvas id="picture" width="1600" height="896" aria-label="The city of Manchester"></canvas>
+<canvas id="before" width="1600" height="896" aria-hidden="true"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="stops"></div>
+<button id="handle" aria-label="Move the window" hidden></button>
+<figure id="then-there" hidden><img alt=""><figcaption><input type="range" min="0" max="1" step="0.01" value="1" aria-label="From our drawing to the photo"><p></p><button>Close the photo</button></figcaption></figure>
+<header>
+  <h1>Manchester</h1>
+  <p id="year">About 1650</p>
+  <p id="street"></p>
+</header>
+<p id="then" hidden></p>
+<div id="corner"><canvas id="little" width="360" height="360" aria-label="Map of today. Click to go there"></canvas><button id="photo" hidden><img alt=""><span></span></button><p id="gpu"></p><p id="hint"></p></div>
+<div id="wheel" hidden><button data-key="w" aria-label="Ahead">▲</button><button data-key="q" aria-label="Turn left">◀</button><button data-key="s" aria-label="Back">▼</button><button data-key="e" aria-label="Turn right">▶</button></div>
+<div id="start">
+  <p>Four hundred years of one city. Real maps, laser measurements, and the stories of its people.</p>
+  <div><button id="begin">Watch the film</button><button id="explore">Drive through the streets</button></div>
+</div>
+<footer>
+  <article id="card" hidden><button id="close" aria-label="Close">×</button><h2></h2><p></p><a target="_blank" rel="noopener">More on Wikipedia</a></article>
+  <div id="words">
+    <p id="caption" aria-live="polite"></p>
+    <ul id="legend">
+      <li id="mapped">Mapped</li>
+      <li id="painted">Painted</li>
+      <li id="measured">Measured</li>
+      <li id="known">Year known</li>
+      <li id="drawn">Our drawing</li>
+      <li id="guess">A guess</li>
+    </ul>
+  </div>
+  <div id="film"><input id="at" type="range" min="0" max="100" step="0.05" value="0" aria-label="Time in the film"><div id="ticks"></div></div>
+  <div id="times" hidden><input id="time" type="range" min="0" max="7" step="0.01" value="7" aria-label="Year in the city"><div id="years"></div></div>
+  <nav>
+    <button id="play">Watch the film</button>
+    <button id="drive" aria-pressed="false">Drive</button>
+    <button id="fly" aria-pressed="false">Fly</button>
+    <select id="window" aria-label="Look into another time"><option value="0">One time</option><option value="1">Two times, side by side</option><option value="2">A lens into another time</option></select>
+    <select id="other" aria-label="The other time" hidden></select>
+    <button id="night" aria-pressed="false">Night</button>
+    <select id="stories" aria-label="Stories"><option value="">Stories</option></select>
+    <a id="real" target="_blank" rel="noopener" hidden>Real street in Street View</a>
+    <button id="names" aria-pressed="false">Names</button>
+    <button id="voice" aria-pressed="true">Voice on</button>
+    <button id="about">What is real?</button>
+  </nav>
+</footer>
+<dialog id="more">
+  <h2>What is real?</h2>
+  <dl>
+    <dt>Mapped</dt>
+    <dd>Five old maps show where the houses stood: about 1650, 1809, 1848 to 1850, 1888 to 1889, and about 1955. We traced the houses of 1650 by hand. In the other maps a program finds them. It misses some, and sometimes takes a yard for a house. The two oldest maps are not exact, so we bent them until places that we know from both maps meet. They can still be 10 to 30 m off. Four sheets of 1889 are missing, with the cathedral and Castlefield. A map from 1915 to 1916 fills these gaps. A few sheets of the map of about 1955 are newer, up to 1971.</dd>
+    <dt>Measured</dt>
+    <dd>The ground and the city of 2002 and 2020, by laser from a plane. Each square meter has one height. The ground has today's shape at all times, also in 1650.</dd>
+    <dt>Year known</dt>
+    <dd>The buildings that are red from above. Their years come from OpenStreetMap and Wikidata, and we did not check each of them. They appear in that year, but in the shape that the laser measured.</dd>
+    <dt>Painted</dt>
+    <dd>"Manchester from Kersal Moor" by William Wyld, 1852. Where he stood is our estimate.</dd>
+    <dt>Our drawing</dt>
+    <dd>In the streets, everything on the walls and on the ground: walls, windows, doors, shops, cobbles, road lines, light and weather. The walls are 24 pictures from an image network, in the styles of Manchester's houses. Each house gets one that fits its time, height and use. It does not show how that house really looks, except for the ten buildings below. The street names are those of today, also in the past.</dd>
+    <dt>Rebuilt from photos</dt>
+    <dd>Ten buildings have walls made after a real photo: the Town Hall and its extension, the Central Library, the Midland Hotel, the Free Trade Hall, the Royal Exchange, the Corn Exchange, Asia House, the Cathedral and Watts Warehouse. An image network made a straight front from each photo and filled in what the photo does not show. So windows and ornaments are not exact. Their shape and height are measured.</dd>
+    <dt>A guess</dt>
+    <dd>The heights of nearly all houses before 2002. Only blocks of 1889 and 1955 that look the same in 2002 have a measured height. Of buildings newer than 2020, some have their height or number of floors on the map, the others get 9 m. Between two maps we do not know when a house came or went, so new ones rise and old ones sink bit by bit.</dd>
+    <dt>The stories</dt>
+    <dd>We wrote them in our own words, mostly from Wikipedia, which can have mistakes. Each stop links to its article.</dd>
+    <dt>Street photos</dt>
+    <dd>Real photos by people who share them, from Panoramax and Geograph. Blue dots on the small map show where they are. Click the photo to stand in it. Place and direction come from the photographer, so it does not fit exactly.</dd>
+    <dt>Street View</dt>
+    <dd>For all other streets, a button opens the real street in Google Street View, near the same place and in the same direction. That is a page of Google, and it gets the place that you look at. Nothing from Google is in this demo.</dd>
+  </dl>
+  <p class="small">The narrator is a synthetic voice: <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a>, made in Java with <a href="https://github.com/qxoticai/qxotic" target="_blank" rel="noopener">jinfer</a>.</p>
+  <p class="small">Maps of 1848 to 1850, 1888 to 1889, 1915 to 1916 and about 1955: Ordnance Survey, reproduced with the permission of the <a href="https://maps.nls.uk/" target="_blank" rel="noopener">National Library of Scotland</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, changed. <a href="https://commons.wikimedia.org/wiki/File:A_Plan_of_Manchester_and_Salford,_published_by_Rand_W._Dean_1809_-_btv1b8443186z.jpg" target="_blank" rel="noopener">Map of 1809</a>, <a href="https://commons.wikimedia.org/wiki/File:Map_of_manchester_circa_1650.jpg" target="_blank" rel="noopener">map of about 1650</a> and <a href="https://commons.wikimedia.org/wiki/File:Wyld,_William_-_Manchester_from_Kersal_Moor,_with_rustic_figures_and_goats_-_Google_Art_Project.jpg" target="_blank" rel="noopener">painting</a>: public domain. Heights: © Environment Agency copyright and/or database right 2022, <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. Today's buildings, streets, trees and water: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Years: OpenStreetMap and <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, CC0. Pictures of walls: made with <a href="https://huggingface.co/black-forest-labs/FLUX.2-klein-4B" target="_blank" rel="noopener">FLUX.2 klein</a> in Java with <a href="https://github.com/beestream-ai/jitNN" target="_blank" rel="noopener">jitNN</a>. Photos behind the ten rebuilt walls, changed: <a href="https://commons.wikimedia.org/wiki/File:Council_Building.jpg" target="_blank" rel="noopener">Town Hall</a> by Bobby farrimond, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Manchester_Town_Hall_Extension_(1).jpg" target="_blank" rel="noopener">Town Hall Extension</a> by Rept0n1x, <a href="https://creativecommons.org/licenses/by-sa/2.0" target="_blank" rel="noopener">CC BY-SA 2.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Manchester_Central_Library_(120894971).jpg" target="_blank" rel="noopener">Central Library</a> by Juniorekf, <a href="https://creativecommons.org/licenses/by/3.0" target="_blank" rel="noopener">CC BY 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Manchester_Midland_Hotel_2467.JPG" target="_blank" rel="noopener">Midland Hotel</a> by Clem Rutter, Rochester, Kent, <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noopener">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Free_Trade_Hall_1.JPG" target="_blank" rel="noopener">Free Trade Hall</a> by KJP1, <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noopener">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:At_Manchester_2009_102.jpg" target="_blank" rel="noopener">Royal Exchange</a> by Mike Peel (www.mikepeel.net), <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Corn_exchange_far_loz.JPG" target="_blank" rel="noopener">Corn Exchange</a> by Alex Lozupone, <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noopener">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Asia_House_3.JPG" target="_blank" rel="noopener">Asia House</a> by KJP1, <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noopener">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:2018_Manchester_Cathedral_(5).jpg" target="_blank" rel="noopener">Cathedral</a> by Chris06, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Britannia_Hotel_Manchester.jpg" target="_blank" rel="noopener">Watts Warehouse (Britannia Hotel)</a> by Cnbrb at English Wikipedia, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Land around the city: contains modified Copernicus Sentinel data 2020.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<p id="loading">Unrolling the old maps</p>
+<script src="app.js"></script>
+</body>
+</html>
