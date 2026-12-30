@@ -2,6 +2,12 @@
 
 A film and a drive through 370 years of the city of Manchester. The city rises from five old maps: about 1650, 1809, 1850, 1889 and about 1955. Two laser flights, in 2002 and 2020, and the open map of today bring it to our time. A narrator tells of its people and buildings, from the Romans to graphene, with the university and both football clubs. And at any moment you can go down into the streets, drive around, and look through a window into another time. Java draws all of it on your GPU with [TornadoVM](https://github.com/beehive-lab/TornadoVM).
 
+## Try it in the browser
+
+There is also a web version, with nothing to install: **[open Manchester since 1650](https://kotselidis.net/manchester-web/)**. Everything runs on your own computer: the kernels on your graphics card through WebGPU, and the rest of the Java as JavaScript. Film, narrator, music, driving and flying are all there. You need a browser with WebGPU, such as a current Chrome, and several gigabytes of free memory, which phones do not have. It downloads 184 MB of maps and heights before it starts.
+
+Its code is in [manchester-web](https://github.com/kotselidis/manchester-web), converted from this repository with [demo-to-go](https://github.com/kotselidis/demo-to-go). To run the original with Java, see [Run it](#run-it).
+
 ![A street of today, with a lens into 1889](media/lens.jpg)
 
 | | |
